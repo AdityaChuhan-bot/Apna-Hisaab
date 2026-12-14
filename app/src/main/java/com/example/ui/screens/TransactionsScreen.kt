@@ -337,8 +337,6 @@ fun TransactionsScreen(
                                             GlassCard(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .staggeredReveal(idx.coerceAtMost(5))
-                                                    .springScrollReveal()
                                                     .animateItem(
                                                         fadeInSpec = KhataMotion.listFadeInSpec(animPrefs),
                                                         fadeOutSpec = KhataMotion.listFadeOutSpec(animPrefs),
@@ -396,8 +394,6 @@ fun TransactionsScreen(
                                     GlassCard(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .staggeredReveal(idx.coerceAtMost(5))
-                                            .springScrollReveal()
                                             .animateItem(
                                                 fadeInSpec = KhataMotion.listFadeInSpec(animPrefs),
                                                 fadeOutSpec = KhataMotion.listFadeOutSpec(animPrefs),

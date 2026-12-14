@@ -1,49 +1,95 @@
-# KhataPro — Offline-First Digital Business Ledger
+# KhataPro
 
-**KhataPro** is a native Android digital Khata (business ledger) application built with **Kotlin**, **Jetpack Compose**, **Material 3**, **Room**, and **Preferences DataStore**. It is designed for shopkeepers, wholesalers, freelancers, and small businesses who want fast, private, 100% offline-first accounting with zero ads, zero tracking, and commercial fintech polish.
+**A clean, 100% offline-first digital Khata (business ledger) for Android — zero ads, zero clutter, built with Jetpack Compose and Liquid Glass UI.**
 
----
-
-## Key Features
-
-### Visual Design & Motion
-- **Liquid Glass UI on Material 3 (Navy Platinum)**: Translucent frosted cards, bars, sticky headers, and bottom sheets layered over a static ambient backdrop with soft specular top-left highlights, refractive gradient borders, and depth shadows in both **Light** and **Dark** modes.
-  - Uses one-pass static `RenderEffect` (`BlurEffect`) on **Android 12+ (API 31+)** with zero continuous idle shaders.
-  - Automatically falls back to crisp higher-opacity glass surfaces on **Android 7.0–11 (API 24–30)**.
-- **Appearance → Animations Customization** (persisted via DataStore):
-  - **Master Toggle (On/Off)**: Instantly disables every animation app-wide (navigation transitions, count-up rolls, shimmer skeletons, sparkline draw, press scale, scroll reveals, launch splash, bottom bar slide).
-  - **Transition Style**: Choose between **Fade**, **Slide**, and **Glass Morph**.
-  - **Animation Speed**: **Slow (1.55×)**, **Normal (1.0×)**, or **Fast (0.58×)** applied consistently to durations and spring stiffness.
-  - **Reduce Motion Mode**: Keeps essential tap and brief crossfade feedback while disabling decorative scroll reveals, parallax, count-ups, shimmer, and tab bounce.
-- **Adaptive Layouts**: Scroll-hiding bottom `NavigationBar` on phones, `NavigationRail` on tablets/foldables (`>= 600dp`), and high-refresh-rate display unlock (90Hz/120Hz/144Hz).
-
-### Core Ledger & Accounting
-- **Dashboard**: Deep Navy Liquid Glass net balance hero card with 7-day net cashflow Bezier sparkline, receivable/payable KPI strip, quick actions, and recent activity.
-- **Customers & Suppliers**: Separate tabs with real-time search, sort, archive/restore, contact picker import, profile photos, and opening balances.
-- **WhatsApp-Style Party Ledger**: Chronological day-grouped chat bubbles (`You Gave ₹` / `You Got ₹`) with inline attachments, edit/delete with Undo snackbar, and **one-tap Mark Account Settled (₹0)**.
-- **Add / Edit Transaction Sheet**: Liquid Glass modal bottom sheet with built-in arithmetic calculator (`12*35+80`), payment methods (Cash, UPI, Bank Transfer, Cheque, Card, Other), quick notes, due dates, bill photo attachment (zero-permission Photo Picker), and duplicate-entry guard.
-- **Transactions & Audit Trail**: Full-ledger search across party, phone, note, amount, and UTR/reference number, sticky date headers, and an immutable local audit trail.
-- **Daily Cashbook**: Track daily Cash In / Cash Out with running balance, categories, and edit/delete with Undo.
-
-### Business Tools, Imports & Security
-- **OKCredit & Backup Import Wizard**: Forensic multi-file import supporting OKCredit PDF statements, CSV ledgers, and JSON backups with preview, duplicate policy selection, and atomic Room import.
-- **Reports & Statements**: Filter by period or custom date range, generate formatted **PDF party statements & business reports**, print directly, or export **CSV**.
-- **Payment Receipts & Reminders**: Configurable **Auto Direct SMS** (`SEND_SMS` runtime permission) and **Auto WhatsApp** payment receipts in Settings, plus bulk due reminders and shareable Balance Due PNG cards.
-- **UPI QR, GST Billing, Inventory & Business Card**: Generate/upload merchant UPI QR codes, create itemized GST invoices (with PDF export), track product stock & low-stock alerts, and share a digital business card.
-- **Security & Encrypted Backups**: Optional **4–6 digit salted PIN** with lockout + **BiometricPrompt** unlock, and **AES-256-GCM** encrypted local/SAF backup & restore.
-- **Localization**: Switch between **English**, **हिन्दी (Hindi)**, and **Hinglish** in Settings.
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
+[![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
+[![Min SDK](https://img.shields.io/badge/Min_SDK-24%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions/nougat)
+[![Latest Release](https://img.shields.io/github/v/release/AdityaChuhan-bot/Khatapro?display_name=tag&label=Latest%20Release&color=0B1F3A)](https://github.com/AdityaChuhan-bot/Khatapro/releases)
 
 ---
 
-## Tech Stack & Architecture
+## About
 
-- **Language**: Kotlin
-- **UI**: Jetpack Compose + Material 3 (`Navigation Compose`, `WindowSizeClass`-ready adaptive shell)
-- **Architecture**: MVVM + Repository Pattern (`StateFlow` / `collectAsStateWithLifecycle`)
-- **Persistence**:
-  - **Room (SQLite)** — Parties, Transactions (exact integer `paise`), Cashbook, Invoices, Inventory, Audit Logs, Communication Logs
-  - **Preferences DataStore** — Business profile, theme mode, language, `AnimationPreferences`, PIN hash/salt, messaging & backup preferences
-- **Other Libraries**: AndroidX Biometric, Coil, ZXing (UPI QR encode/decode), PDFBox-Android (OKCredit PDF parsing), Robolectric + JUnit4 (JVM tests)
+I built **KhataPro** because I could — and because I was tired of OKCredit's ads and cluttered UI. It is a fast, native Android ledger for shopkeepers, wholesalers, and small businesses who want reliable customer and supplier accounting without pop-ups, upsells, or forced cloud sign-ins. Every balance is stored locally in exact integer paise inside SQLite (Room) with zero tracking, zero ads, and full offline control.
+
+---
+
+## Dashboard — Light & Dark Mode
+
+*All screenshots below use illustrative dummy shop data only.*
+
+| Dashboard (Light — Liquid Glass) | Dashboard (Dark — Liquid Glass) |
+| :---: | :---: |
+| <img src="docs/screenshots/dashboard_light.png" width="280" alt="KhataPro Dashboard Light Mode" /> | <img src="docs/screenshots/dashboard_dark.png" width="280" alt="KhataPro Dashboard Dark Mode" /> |
+
+- Deep Navy Liquid Glass net balance hero card with a live **7-Day Flow** Bezier sparkline and receivable/payable KPI breakdown.
+- One-tap quick actions (**Give Credit**, **Receive Payment**, **Add Customer**, **Add Supplier**), **Today's Activity** summary, monthly totals, and direct access to **UPI QR**, **Reports**, **Cashbook**, and **Bulk Reminders**.
+
+---
+
+## Features
+
+### Customers & Suppliers
+
+| Customers List | Highlights |
+| :---: | :--- |
+| <img src="docs/screenshots/customers.png" width="260" alt="KhataPro Customers List" /> | - Dedicated **Customers** and **Suppliers** tabs with live **You'll Get / You'll Give** totals.<br>- Instant search by name, phone, or note, plus sorting (**Recent**, **Highest Balance**, **Name A–Z**) and **Archive / Restore**.<br>- Quick import from device contacts, custom profile photos, categories, and opening balances. |
+
+### WhatsApp-Style Party Ledger
+
+| Party Ledger | Highlights |
+| :---: | :--- |
+| <img src="docs/screenshots/party_ledger.png" width="260" alt="KhataPro Party Ledger" /> | - Chronological, date-grouped chat bubbles (`You Gave ₹` on the right, `You Got ₹` on the left) with running balance after every entry.<br>- **One-tap Settle ₹0** atomically posts the exact balancing entry to clear an account.<br>- Quick access to **Due Date**, **PDF Statement**, **UPI Collect**, call/SMS/WhatsApp shortcuts, and tap-any-bubble editing with Undo snackbar. |
+
+### Add / Edit Transaction & Built-In Calculator
+
+| Add Transaction Sheet | Highlights |
+| :---: | :--- |
+| <img src="docs/screenshots/add_transaction.png" width="260" alt="KhataPro Add Transaction Bottom Sheet with Built-In Calculator" /> | - Frosted Liquid Glass modal sheet with a **built-in arithmetic calculator** (`12*350+300 → ₹4,500`) and formula-saving support.<br>- Payment method chips (**Cash**, **UPI**, **Bank Transfer**, **Cheque**, **Card**, **Other**), custom date/due-date pickers, quick note presets, bill photo attachment (zero-permission Photo Picker), and a 30-second duplicate-entry guard. |
+
+### Transactions & Immutable Audit Trail
+
+| Full Ledger View | Highlights |
+| :---: | :--- |
+| <img src="docs/screenshots/transactions.png" width="260" alt="KhataPro Transactions Screen" /> | - Full-ledger view with instant search across party name, phone, amount, note, and UTR/reference number.<br>- Period and direction filter chips (**All Time**, **Today**, **7 Days**, **This Month**, **You Gave**, **You Got**) with live **Filtered Given / Filtered Received** totals.<br>- Dedicated **Audit Trail** tab logging every create, edit, delete, settlement, and archive action locally. |
+
+### Reports, Statements & Exports
+
+| Business Reports | Highlights |
+| :---: | :--- |
+| <img src="docs/screenshots/reports.png" width="260" alt="KhataPro Reports Screen" /> | - Period and custom date-range filtering with **Net Cash Flow** and **Collection by Method** breakdowns.<br>- Export formatted **PDF statements**, **CSV spreadsheets**, or **Print** directly from Android Print Framework.<br>- Quick jump buttons to **Bills (GST Invoices)**, **Stock (Inventory)**, and **UPI QR**. |
+
+### Liquid Glass UI & Customizable Animations
+
+| Appearance → Animations | Highlights |
+| :---: | :--- |
+| <img src="docs/screenshots/settings_animations.png" width="260" alt="KhataPro Settings Appearance and Animations" /> | - **Navy Platinum Liquid Glass** design built with GPU-cached translucent surfaces, refractive borders, and multi-stop ambient gradients (`drawWithCache`) for smooth 60–120fps rendering on API 24+ with zero offscreen blur overhead.<br>- Full **Appearance → Animations** controls persisted in DataStore: **Master Toggle**, **Transition Style** (**Fade**, **Slide**, **Glass Morph**), **Animation Speed** (**Slow**, **Normal**, **Fast**), and **Reduce Motion**.<br>- Adaptive layout with GPU-translated scroll-hiding bottom `NavigationBar` on phones, `NavigationRail` on tablets/foldables (`≥ 600dp`), and high-refresh-rate unlock (90Hz/120Hz/144Hz). |
+
+### Additional Built-In Business Tools
+
+- **OKCredit & Backup Import Wizard**: Forensic multi-file import for OKCredit PDF statements (via PDFBox-Android), CSV ledgers, and JSON backups with preview and duplicate-handling policies.
+- **Daily Cashbook**: Track daily Cash In / Cash Out with running balance, categories, and CSV export.
+- **UPI QR, GST Billing, Inventory & Business Card**: Generate dynamic or custom merchant UPI QR codes, create itemized GST PDF invoices, track product stock & low-stock alerts, and share a digital shop card.
+- **Payment Receipts & Reminders**: Optional **Auto Direct SMS** and **Auto WhatsApp** receipts configured in Settings, plus bulk due reminders and shareable Balance Due PNG cards.
+- **App Security & Encrypted Backups**: Optional **4–6 digit salted PIN** with lockout, **BiometricPrompt** unlock, and **AES-256-GCM** encrypted local/SAF backup & restore.
+- **Localization**: Switch instantly between **English**, **हिन्दी (Hindi)**, and **Hinglish**.
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+| :--- | :--- |
+| **Language** | Kotlin `2.4.21` |
+| **UI Toolkit** | Jetpack Compose (BOM `2024.09.00`), Material 3, Navigation Compose `2.8.9` |
+| **Architecture** | MVVM + Repository Pattern (`StateFlow` / `collectAsStateWithLifecycle`) |
+| **Database** | Room `2.7.0` (SQLite, exact integer `paise` accounting) + KSP `2.3.14` |
+| **Preferences** | Jetpack DataStore Preferences `1.1.7` |
+| **Security** | AndroidX Biometric `1.1.0`, salted PBKDF2/SHA PIN hashing, AES-256-GCM backups |
+| **Media & Docs** | Coil `2.7.0`, ZXing Core `3.5.3` (UPI QR), PDFBox-Android `2.0.27.0` (OKCredit PDF parsing) |
+| **Testing** | JUnit 4, Kotlinx Coroutines Test `1.10.2`, Robolectric `4.16.1`, Compose UI Test |
+| **SDK Targets** | `minSdk = 24` (Android 7.0) · `targetSdk = 36` · `compileSdk = 36.1` |
 
 ---
 
@@ -53,67 +99,42 @@
 | :--- | :--- | :--- |
 | `USE_BIOMETRIC` | Install-time | Optional fingerprint / face unlock when App Lock PIN is enabled |
 | `SEND_SMS` | Runtime (optional) | Only requested when the user enables **Auto Direct SMS on Payment** or sends a direct SMS reminder |
-| Photo Picker / SAF | Zero-permission | Bill attachments, custom QR upload, PDF/CSV/backup import & export require no broad storage permissions |
+| Photo Picker / SAF | Zero-permission | Bill attachments, custom QR upload, and PDF/CSV/backup import & export require no broad storage permissions |
 
 ---
 
-## Setup & Build
+## Getting Started
 
-### Prerequisites
-- Android Studio Ladybug / Meerkat+ (JDK 17)
-- Android SDK `compileSdk = 36`, `minSdk = 24`
-
-### Build & Test Commands
-
-```bash
-# Assemble debug APK
-./gradlew :app:assembleDebug
-
-# Run unit & Robolectric tests
-./gradlew :app:testDebugUnitTest
-
-# Install on a connected emulator or device
-./gradlew :app:installDebug
-```
-
----
-
-## Screenshots (sample data for illustration)
-
-> **Note:** All screenshots below use placeholder/dummy shop data only (e.g., *"Ramesh Kirana Store"*, *"Priya Traders"*, *"Anil Hardware"*, and round-number test balances) — never real customer or financial records. Capture and commit the PNG files under `docs/screenshots/` using the steps below.
-
-| Home (Light — Liquid Glass) | Home (Dark — Liquid Glass) | Customers |
-| :---: | :---: | :---: |
-| ![Home Light](docs/screenshots/home_light.png) | ![Home Dark](docs/screenshots/home_dark.png) | ![Customers](docs/screenshots/customers_glass.png) |
-
-| Transactions | Reports | Appearance → Animations | Add Transaction Sheet |
-| :---: | :---: | :---: | :---: |
-| ![Transactions](docs/screenshots/transactions_glass.png) | ![Reports](docs/screenshots/reports_glass.png) | ![Settings Animations](docs/screenshots/settings_animations.png) | ![Add Transaction](docs/screenshots/add_transaction_sheet.png) |
-
-### How to Capture Screenshots Locally
-
-#### Option 1 — Android Emulator + `adb` (Recommended for API 31+ Liquid Glass Blur)
-1. Boot an **API 33+ emulator** (e.g., Pixel 7, Android 13/14/15) so `RenderEffect` blur is active, then install the debug build:
+1. **Prerequisites**: Install **Android Studio** (JDK 17+) with Android SDK **API 36** installed (`minSdk = 24`).
+2. **Clone the repository**:
+   ```bash
+   git clone https://github.com/AdityaChuhan-bot/Khatapro.git
+   cd Khatapro
+   ```
+3. **Build the debug APK**:
+   ```bash
+   ./gradlew :app:assembleDebug
+   ```
+4. **Run the JVM & Robolectric test suite**:
+   ```bash
+   ./gradlew :app:testDebugUnitTest
+   ```
+5. **Install on a connected device or emulator**:
    ```bash
    ./gradlew :app:installDebug
-   mkdir -p docs/screenshots
-   ```
-2. Seed dummy illustrative entries in the debug build (use fictional parties only):
-   - **Customers**: `Ramesh Kirana Store` (`You Gave ₹12,500`, `You Got ₹4,000`), `Meera Textiles` (`You Gave ₹8,000`, `You Got ₹8,000` — Settled)
-   - **Suppliers**: `Priya Traders` (`Credit / Bill ₹15,000`, `Pay Supplier ₹5,000`), `Anil Hardware` (`Credit / Bill ₹6,200`)
-3. Navigate to each screen and capture clean PNGs:
-   ```bash
-   adb exec-out screencap -p > docs/screenshots/home_light.png
-   # Switch Theme Mode -> Dark in Settings
-   adb exec-out screencap -p > docs/screenshots/home_dark.png
-   adb exec-out screencap -p > docs/screenshots/customers_glass.png
-   adb exec-out screencap -p > docs/screenshots/transactions_glass.png
-   adb exec-out screencap -p > docs/screenshots/reports_glass.png
-   adb exec-out screencap -p > docs/screenshots/settings_animations.png
-   adb exec-out screencap -p > docs/screenshots/add_transaction_sheet.png
    ```
 
-#### Option 2 — Android Studio Compose Preview Export
-1. Open the target screen composable in Android Studio (`DashboardScreen.kt`, `SettingsScreen.kt`, `TransactionEditorDialog.kt`).
-2. Add a temporary `@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_NO)` / `UI_MODE_NIGHT_YES` wrapper passing dummy `AppSettings` / `DashboardSummary` data inside `KhataProTheme { LiquidGlassBackdrop { ... } }`.
-3. Right-click the rendered preview → **Copy Image** (or save via Layout Inspector) into `docs/screenshots/`.
+---
+
+## Building a Release APK
+
+Signed release APKs are built and published automatically via [`.github/workflows/release.yml`](.github/workflows/release.yml) whenever a version tag matching `v*` (e.g., `v1.0.0`) is pushed:
+
+1. Runs the full unit test suite (`./gradlew testDebugUnitTest --stacktrace`).
+2. Decodes the signing keystore from the `KEYSTORE_BASE64` repository secret to `my-upload-key.jks`.
+3. Builds a signed release APK with `./gradlew assembleRelease --stacktrace` using `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`.
+4. Publishes the signed APK to [GitHub Releases](https://github.com/AdityaChuhan-bot/Khatapro/releases) with auto-generated release notes.
+
+---
+
+*Built with AI Studio & GitHub Actions.*

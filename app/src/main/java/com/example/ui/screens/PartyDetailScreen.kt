@@ -166,8 +166,10 @@ fun PartyDetailScreen(
     val khataColors = LocalKhataColors.current
     val animPrefs = com.example.ui.theme.LocalAnimationPreferences.current
 
-    val summary by viewModel.observePartySummary(partyId).collectAsStateWithLifecycle(initialValue = null)
-    val ledgerEntries by viewModel.observePartyLedger(partyId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val partySummaryFlow = remember(partyId) { viewModel.observePartySummary(partyId) }
+    val partyLedgerFlow = remember(partyId) { viewModel.observePartyLedger(partyId) }
+    val summary by partySummaryFlow.collectAsStateWithLifecycle(initialValue = null)
+    val ledgerEntries by partyLedgerFlow.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val scope = rememberCoroutineScope()
     var menuExpanded by remember { mutableStateOf(false) }

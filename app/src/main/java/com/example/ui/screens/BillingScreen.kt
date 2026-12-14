@@ -183,8 +183,6 @@ fun BillingScreen(
                         GlassCard(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .staggeredReveal(index.coerceAtMost(8))
-                                .springScrollReveal()
                                 .animateItem(placementSpec = KhataMotion.listPlacementSpec(com.example.ui.theme.LocalAnimationPreferences.current)),
                             cornerRadius = KhataTokens.CardRadius,
                             onClick = { editingInvoiceId = inv.id; showEditor = true }

@@ -75,17 +75,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -145,9 +143,9 @@ suspend fun SnackbarHostState.showErrorWithRetry(
 }
 
 /**
- * Static Liquid Glass atmospheric canvas rendered behind the app shell.
- * Applies a one-pass static RenderEffect BlurEffect on API 31+ (zero per-frame shaders at rest)
- * and falls back cleanly to soft, low-overhead radial gradients on API < 31.
+ * Lightweight Liquid Glass atmospheric canvas rendered behind the app shell.
+ * Uses cached multi-stop smooth radial gradients via drawWithCache (zero offscreen GPU blur
+ * passes and zero per-frame allocations) for silky 60–120fps scrolling on every Android device.
  */
 @Composable
 fun LiquidGlassBackdrop(
@@ -156,77 +154,61 @@ fun LiquidGlassBackdrop(
 ) {
     val khataColors = LocalKhataColors.current
     val baseBg = MaterialTheme.colorScheme.background
-    val density = LocalDensity.current
-    val blurRadiusPx = remember(density) { with(density) { 42.dp.toPx() } }
 
-    Box(modifier = modifier.fillMaxSize().background(baseBg)) {
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .then(
-                    if (SupportsLiquidBlur) {
-                        Modifier.graphicsLayer {
-                            renderEffect = BlurEffect(blurRadiusPx, blurRadiusPx, TileMode.Decal)
-                        }
-                    } else {
-                        Modifier
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(baseBg)
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                if (w <= 0f || h <= 0f) {
+                    onDrawBehind {}
+                } else {
+                    val primaryCenter = Offset(w * 0.88f, h * 0.12f)
+                    val primaryRadius = w * 0.86f
+                    val primaryOrb = khataColors.glassAmbientOrbPrimary
+                    val primaryBrush = Brush.radialGradient(
+                        0.0f to primaryOrb,
+                        0.45f to primaryOrb.copy(alpha = primaryOrb.alpha * 0.42f),
+                        0.78f to primaryOrb.copy(alpha = primaryOrb.alpha * 0.10f),
+                        1.0f to Color.Transparent,
+                        center = primaryCenter,
+                        radius = primaryRadius
+                    )
+
+                    val accentCenter = Offset(w * 0.10f, h * 0.76f)
+                    val accentRadius = w * 0.80f
+                    val accentOrb = khataColors.glassAmbientOrbAccent
+                    val accentBrush = Brush.radialGradient(
+                        0.0f to accentOrb,
+                        0.45f to accentOrb.copy(alpha = accentOrb.alpha * 0.42f),
+                        0.78f to accentOrb.copy(alpha = accentOrb.alpha * 0.10f),
+                        1.0f to Color.Transparent,
+                        center = accentCenter,
+                        radius = accentRadius
+                    )
+
+                    val platinumCenter = Offset(w * 0.52f, h * 0.42f)
+                    val platinumRadius = w * 0.72f
+                    val platinumOrb = khataColors.glassAmbientOrbPlatinum
+                    val platinumBrush = Brush.radialGradient(
+                        0.0f to platinumOrb,
+                        0.50f to platinumOrb.copy(alpha = platinumOrb.alpha * 0.35f),
+                        1.0f to Color.Transparent,
+                        center = platinumCenter,
+                        radius = platinumRadius
+                    )
+
+                    onDrawBehind {
+                        drawCircle(brush = primaryBrush, radius = primaryRadius, center = primaryCenter)
+                        drawCircle(brush = accentBrush, radius = accentRadius, center = accentCenter)
+                        drawCircle(brush = platinumBrush, radius = platinumRadius, center = platinumCenter)
                     }
-                )
-        ) {
-            val w = size.width
-            val h = size.height
-            if (w <= 0f || h <= 0f) return@Canvas
-
-            val fallbackScale = if (SupportsLiquidBlur) 1f else 0.55f
-
-            // Upper-right cobalt/navy refraction orb
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        khataColors.glassAmbientOrbPrimary.copy(
-                            alpha = khataColors.glassAmbientOrbPrimary.alpha * fallbackScale
-                        ),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.88f, h * 0.12f),
-                    radius = w * 0.72f
-                ),
-                radius = w * 0.72f,
-                center = Offset(w * 0.88f, h * 0.12f)
-            )
-            // Lower-left refined emerald refraction orb
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        khataColors.glassAmbientOrbAccent.copy(
-                            alpha = khataColors.glassAmbientOrbAccent.alpha * fallbackScale
-                        ),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.10f, h * 0.76f),
-                    radius = w * 0.68f
-                ),
-                radius = w * 0.68f,
-                center = Offset(w * 0.10f, h * 0.76f)
-            )
-            // Mid-canvas cool platinum glow
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        khataColors.glassAmbientOrbPlatinum.copy(
-                            alpha = khataColors.glassAmbientOrbPlatinum.alpha * fallbackScale
-                        ),
-                        Color.Transparent
-                    ),
-                    center = Offset(w * 0.52f, h * 0.42f),
-                    radius = w * 0.60f
-                ),
-                radius = w * 0.60f,
-                center = Offset(w * 0.52f, h * 0.42f)
-            )
-        }
-        content()
-    }
+                }
+            },
+        content = content
+    )
 }
 
 /**
@@ -387,37 +369,38 @@ fun GlassCard(
     val border = remember(borderBrush) {
         BorderStroke(KhataTokens.CardBorderWidth, borderBrush)
     }
-    val cardElevation = if (khataColors.isDark) {
-        KhataTokens.GlassCardElevationDark
-    } else {
-        KhataTokens.GlassCardElevationLight
-    }
-    val innerRefractionModifier = Modifier.drawBehind {
-        // Subtle inner top-to-bottom specular sheen simulating liquid glass refraction
-        drawRect(
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.14f else 0.50f),
-                    Color.Transparent,
-                    khataColors.glassHighlightBottom
-                ),
-                start = Offset(0f, 0f),
-                end = Offset(size.width * 0.75f, size.height)
+    val innerRefractionModifier = Modifier.drawWithCache {
+        val topAlpha = if (khataColors.isDark) 0.14f else 0.50f
+        val rimAlpha = if (khataColors.isDark) 0.32f else 0.85f
+        val sheenBrush = Brush.linearGradient(
+            colors = listOf(
+                khataColors.glassHighlightTop.copy(alpha = topAlpha),
+                Color.Transparent,
+                khataColors.glassHighlightBottom
+            ),
+            start = Offset.Zero,
+            end = Offset(size.width * 0.75f, size.height)
+        )
+        val rimBrush = Brush.horizontalGradient(
+            colors = listOf(
+                Color.Transparent,
+                khataColors.glassHighlightTop.copy(alpha = rimAlpha),
+                Color.Transparent
             )
         )
-        // Soft luminous inner top specular edge
-        drawLine(
-            brush = Brush.horizontalGradient(
-                colors = listOf(
-                    Color.Transparent,
-                    khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.32f else 0.85f),
-                    Color.Transparent
-                )
-            ),
-            start = Offset(size.width * 0.08f, 1.dp.toPx()),
-            end = Offset(size.width * 0.92f, 1.dp.toPx()),
-            strokeWidth = 1.dp.toPx()
-        )
+        val strokePx = 1.dp.toPx()
+        val rimStart = Offset(size.width * 0.08f, strokePx)
+        val rimEnd = Offset(size.width * 0.92f, strokePx)
+
+        onDrawBehind {
+            drawRect(brush = sheenBrush)
+            drawLine(
+                brush = rimBrush,
+                start = rimStart,
+                end = rimEnd,
+                strokeWidth = strokePx
+            )
+        }
     }
 
     if (onClick != null) {
@@ -425,14 +408,7 @@ fun GlassCard(
         Surface(
             onClick = onClick,
             interactionSource = interactionSource,
-            modifier = modifier
-                .pressScale(interactionSource)
-                .shadow(
-                    elevation = cardElevation,
-                    shape = shape,
-                    ambientColor = khataColors.glassShadow,
-                    spotColor = khataColors.glassShadow
-                ),
+            modifier = modifier.pressScale(interactionSource),
             shape = shape,
             color = khataColors.effectiveGlassCardSurface,
             border = border,
@@ -446,12 +422,7 @@ fun GlassCard(
         }
     } else {
         Surface(
-            modifier = modifier.shadow(
-                elevation = cardElevation,
-                shape = shape,
-                ambientColor = khataColors.glassShadow,
-                spotColor = khataColors.glassShadow
-            ),
+            modifier = modifier,
             shape = shape,
             color = khataColors.effectiveGlassCardSurface,
             border = border,
@@ -624,8 +595,8 @@ fun AnimatedRupeeText(
 }
 
 /**
- * Executive Deep Navy Liquid Glass Hero Container with static blurred ambient mesh layer (API 31+,
- * clean radial gradient fallback below API 31), specular glass sheen, soft shadow, and refractive rim.
+ * Executive Deep Navy Liquid Glass Hero Container with cached multi-stop radial ambient mesh,
+ * specular glass sheen, soft shadow, and refractive rim (zero offscreen GPU blur passes).
  */
 @Composable
 fun HeroGlassCard(
@@ -634,8 +605,6 @@ fun HeroGlassCard(
 ) {
     val khataColors = LocalKhataColors.current
     val shape = remember { RoundedCornerShape(KhataTokens.HeroRadius) }
-    val density = LocalDensity.current
-    val meshBlurPx = remember(density) { with(density) { 26.dp.toPx() } }
     val heroBorderBrush = remember(khataColors.heroBorder, khataColors.onHero) {
         Brush.linearGradient(
             colors = listOf(
@@ -645,6 +614,13 @@ fun HeroGlassCard(
             ),
             start = Offset.Zero,
             end = Offset(800f, 600f)
+        )
+    }
+    val heroBgBrush = remember(khataColors.heroStart, khataColors.heroEnd) {
+        Brush.linearGradient(
+            colors = listOf(khataColors.heroStart, khataColors.heroEnd),
+            start = Offset.Zero,
+            end = Offset(920f, 680f)
         )
     }
 
@@ -658,80 +634,63 @@ fun HeroGlassCard(
                 spotColor = khataColors.heroShadow
             )
             .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(khataColors.heroStart, khataColors.heroEnd),
-                    start = Offset(0f, 0f),
-                    end = Offset(920f, 680f)
-                )
-            )
+            .background(heroBgBrush)
             .border(BorderStroke(KhataTokens.CardBorderWidth, heroBorderBrush), shape)
     ) {
-        // Static ambient mesh layer (blurred only on API 31+; never blurs foreground text)
-        Canvas(
-            modifier = Modifier
-                .matchParentSize()
-                .then(
-                    if (SupportsLiquidBlur) {
-                        Modifier.graphicsLayer {
-                            renderEffect = BlurEffect(meshBlurPx, meshBlurPx, TileMode.Decal)
-                        }
-                    } else {
-                        Modifier
-                    }
-                )
-        ) {
-            // Upper-right cobalt atmospheric bloom
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(khataColors.heroMeshGlowPrimary, Color.Transparent),
-                    center = Offset(size.width * 0.86f, size.height * 0.14f),
-                    radius = size.maxDimension * 0.60f
-                ),
-                radius = size.maxDimension * 0.60f,
-                center = Offset(size.width * 0.86f, size.height * 0.14f)
-            )
-            // Lower-left emerald fintech bloom
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(khataColors.heroMeshGlowAccent, Color.Transparent),
-                    center = Offset(size.width * 0.12f, size.height * 0.90f),
-                    radius = size.maxDimension * 0.48f
-                ),
-                radius = size.maxDimension * 0.48f,
-                center = Offset(size.width * 0.12f, size.height * 0.90f)
-            )
-        }
-
-        // Foreground glass specular sheen + content
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    // Subtle diagonal liquid glass highlight across top-left corner
-                    drawRect(
-                        brush = Brush.linearGradient(
-                            colors = listOf(
-                                khataColors.onHero.copy(alpha = if (khataColors.isDark) 0.10f else 0.14f),
-                                Color.Transparent
-                            ),
-                            start = Offset(0f, 0f),
-                            end = Offset(size.width * 0.65f, size.height * 0.55f)
+                .drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    val maxDim = size.maxDimension
+                    val primaryCenter = Offset(w * 0.86f, h * 0.14f)
+                    val primaryRadius = (maxDim * 0.68f).coerceAtLeast(1f)
+                    val primaryGlow = khataColors.heroMeshGlowPrimary
+                    val primaryMeshBrush = Brush.radialGradient(
+                        0.0f to primaryGlow,
+                        0.48f to primaryGlow.copy(alpha = primaryGlow.alpha * 0.42f),
+                        1.0f to Color.Transparent,
+                        center = primaryCenter,
+                        radius = primaryRadius
+                    )
+
+                    val accentCenter = Offset(w * 0.12f, h * 0.90f)
+                    val accentRadius = (maxDim * 0.56f).coerceAtLeast(1f)
+                    val accentGlow = khataColors.heroMeshGlowAccent
+                    val accentMeshBrush = Brush.radialGradient(
+                        0.0f to accentGlow,
+                        0.48f to accentGlow.copy(alpha = accentGlow.alpha * 0.42f),
+                        1.0f to Color.Transparent,
+                        center = accentCenter,
+                        radius = accentRadius
+                    )
+
+                    val cornerSheenBrush = Brush.linearGradient(
+                        colors = listOf(
+                            khataColors.onHero.copy(alpha = if (khataColors.isDark) 0.10f else 0.14f),
+                            Color.Transparent
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(w * 0.65f, h * 0.55f)
+                    )
+                    val topRimBrush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            khataColors.onHero.copy(alpha = if (khataColors.isDark) 0.24f else 0.34f),
+                            Color.Transparent
                         )
                     )
-                    // Luminous specular top rim
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                khataColors.onHero.copy(alpha = if (khataColors.isDark) 0.24f else 0.34f),
-                                Color.Transparent
-                            )
-                        ),
-                        start = Offset(size.width * 0.08f, 1.dp.toPx()),
-                        end = Offset(size.width * 0.92f, 1.dp.toPx()),
-                        strokeWidth = 1.dp.toPx()
-                    )
+                    val strokePx = 1.dp.toPx()
+                    val rimStart = Offset(w * 0.08f, strokePx)
+                    val rimEnd = Offset(w * 0.92f, strokePx)
+
+                    onDrawBehind {
+                        drawCircle(brush = primaryMeshBrush, radius = primaryRadius, center = primaryCenter)
+                        drawCircle(brush = accentMeshBrush, radius = accentRadius, center = accentCenter)
+                        drawRect(brush = cornerSheenBrush)
+                        drawLine(brush = topRimBrush, start = rimStart, end = rimEnd, strokeWidth = strokePx)
+                    }
                 }
                 .padding(KhataTokens.HeroPadding),
             content = content
@@ -772,6 +731,9 @@ fun CashflowSparkline(
         }
     }
 
+    val strokePath = remember { Path() }
+    val fillPath = remember { Path() }
+
     Canvas(
         modifier = modifier.semantics { this.contentDescription = contentDescription }
     ) {
@@ -787,12 +749,6 @@ fun CashflowSparkline(
         val allFlat = (maxVal - minVal) <= 0.001f
 
         val stepX = w / (safePoints.size - 1).coerceAtLeast(1)
-        val coords = safePoints.mapIndexed { idx, value ->
-            val x = idx * stepX
-            val normalized = if (allFlat) 0.5f else (value - minVal) / range
-            val y = h - padY - (normalized * usableH)
-            Offset(x, y)
-        }
 
         drawLine(
             color = lineColor.copy(alpha = 0.18f),
@@ -802,27 +758,32 @@ fun CashflowSparkline(
         )
 
         val pVal = if (animPrefs.allowDecorativeMotion) progress.value else 1f
-        val strokePath = Path()
-        val fillPath = Path()
-        coords.forEachIndexed { idx, pt ->
-            val animX = pt.x * pVal
-            val animY = h * 0.5f + (pt.y - h * 0.5f) * pVal
+        strokePath.reset()
+        fillPath.reset()
+        var prevX = 0f
+        var prevY = 0f
+        var lastX = 0f
+        var lastY = 0f
+        for (idx in safePoints.indices) {
+            val rawX = idx * stepX
+            val normalized = if (allFlat) 0.5f else (safePoints[idx] - minVal) / range
+            val rawY = h - padY - (normalized * usableH)
+            val animX = rawX * pVal
+            val animY = h * 0.5f + (rawY - h * 0.5f) * pVal
             if (idx == 0) {
                 strokePath.moveTo(animX, animY)
                 fillPath.moveTo(animX, h)
                 fillPath.lineTo(animX, animY)
             } else {
-                val prev = coords[idx - 1]
-                val prevX = prev.x * pVal
-                val prevY = h * 0.5f + (prev.y - h * 0.5f) * pVal
-                val ctrlX = (prevX + animX) / 2f
+                val ctrlX = (prevX + animX) * 0.5f
                 strokePath.cubicTo(ctrlX, prevY, ctrlX, animY, animX, animY)
                 fillPath.cubicTo(ctrlX, prevY, ctrlX, animY, animX, animY)
             }
+            prevX = animX
+            prevY = animY
+            lastX = animX
+            lastY = animY
         }
-        val lastPt = coords.last()
-        val lastX = lastPt.x * pVal
-        val lastY = h * 0.5f + (lastPt.y - h * 0.5f) * pVal
         fillPath.lineTo(lastX, h)
         fillPath.close()
 

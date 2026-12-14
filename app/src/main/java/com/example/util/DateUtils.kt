@@ -49,49 +49,49 @@ object DateUtils {
     fun formatFileTimestamp(millis: Long = System.currentTimeMillis()): String =
         fileTimestampFormat.get()!!.format(Date(millis))
 
+    private val localCalendar = ThreadLocal.withInitial { Calendar.getInstance() }
+
     fun startOfTodayMillis(now: Long = System.currentTimeMillis()): Long {
-        val cal = Calendar.getInstance().apply {
-            timeInMillis = now
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
+        val cal = localCalendar.get()!!
+        cal.timeInMillis = now
+        cal.set(Calendar.HOUR_OF_DAY, 0)
+        cal.set(Calendar.MINUTE, 0)
+        cal.set(Calendar.SECOND, 0)
+        cal.set(Calendar.MILLISECOND, 0)
         return cal.timeInMillis
     }
 
     fun endOfDayMillis(dayMillis: Long): Long {
-        val cal = Calendar.getInstance().apply {
-            timeInMillis = dayMillis
-            set(Calendar.HOUR_OF_DAY, 23)
-            set(Calendar.MINUTE, 59)
-            set(Calendar.SECOND, 59)
-            set(Calendar.MILLISECOND, 999)
-        }
+        val cal = localCalendar.get()!!
+        cal.timeInMillis = dayMillis
+        cal.set(Calendar.HOUR_OF_DAY, 23)
+        cal.set(Calendar.MINUTE, 59)
+        cal.set(Calendar.SECOND, 59)
+        cal.set(Calendar.MILLISECOND, 999)
         return cal.timeInMillis
     }
 
     fun startOfWeekMillis(now: Long = System.currentTimeMillis()): Long {
-        val cal = Calendar.getInstance().apply {
-            timeInMillis = startOfTodayMillis(now)
-            add(Calendar.DAY_OF_YEAR, -6)
-        }
+        val today = startOfTodayMillis(now)
+        val cal = localCalendar.get()!!
+        cal.timeInMillis = today
+        cal.add(Calendar.DAY_OF_YEAR, -6)
         return cal.timeInMillis
     }
 
     fun startOfMonthMillis(now: Long = System.currentTimeMillis()): Long {
-        val cal = Calendar.getInstance().apply {
-            timeInMillis = startOfTodayMillis(now)
-            set(Calendar.DAY_OF_MONTH, 1)
-        }
+        val today = startOfTodayMillis(now)
+        val cal = localCalendar.get()!!
+        cal.timeInMillis = today
+        cal.set(Calendar.DAY_OF_MONTH, 1)
         return cal.timeInMillis
     }
 
     fun daysAgoMillis(days: Int, now: Long = System.currentTimeMillis()): Long {
-        val cal = Calendar.getInstance().apply {
-            timeInMillis = startOfTodayMillis(now)
-            add(Calendar.DAY_OF_YEAR, -days)
-        }
+        val today = startOfTodayMillis(now)
+        val cal = localCalendar.get()!!
+        cal.timeInMillis = today
+        cal.add(Calendar.DAY_OF_YEAR, -days)
         return cal.timeInMillis
     }
 

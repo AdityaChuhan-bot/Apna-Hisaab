@@ -23,8 +23,11 @@ import com.example.data.local.entity.TransactionType
 import com.example.util.DateUtils
 import com.example.util.MoneyUtils
 import com.example.util.ValidationUtils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
 import org.json.JSONObject
 import kotlin.math.abs
 
@@ -124,7 +127,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
             transactionDao.observePartyTransactionsChronological(partyId)
         ) { summary, txns ->
             computeRunningBalances(summary?.party?.openingBalancePaise ?: 0L, txns)
-        }
+        }.flowOn(Dispatchers.Default).distinctUntilChanged()
     }
 
     fun computeRunningBalances(
@@ -221,7 +224,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
                 totalActiveCustomers = activeCustomers.size,
                 totalActiveSuppliers = activeSuppliers.size
             )
-        }
+        }.flowOn(Dispatchers.Default).distinctUntilChanged()
     }
 
     suspend fun saveParty(party: PartyEntity): Long = db.withTransaction {

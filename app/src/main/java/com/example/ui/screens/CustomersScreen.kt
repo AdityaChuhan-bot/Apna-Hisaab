@@ -366,8 +366,6 @@ fun CustomersScreen(
                             GlassCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .staggeredReveal(index.coerceAtMost(6))
-                                    .springScrollReveal()
                                     .animateItem(
                                         fadeInSpec = KhataMotion.listFadeInSpec(animPrefs),
                                         fadeOutSpec = KhataMotion.listFadeOutSpec(animPrefs),

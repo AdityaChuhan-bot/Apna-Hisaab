@@ -67,7 +67,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -192,7 +193,10 @@ class MainActivity : FragmentActivity() {
                             onUnlocked = { viewModel.markUnlocked() }
                         )
                     } else {
-                        KhataProShell(viewModel = viewModel)
+                        KhataProShell(
+                            viewModel = viewModel,
+                            settings = settings
+                        )
                     }
 
                     if (showLaunchReveal) {
@@ -339,27 +343,16 @@ private fun KhataLaunchSplash(
 }
 
 @Composable
-private fun KhataProShell(viewModel: KhataProViewModel) {
+private fun KhataProShell(
+    viewModel: KhataProViewModel,
+    settings: com.example.data.local.AppSettings
+) {
     val strings = LocalKhataStrings.current
     val khataColors = LocalKhataColors.current
     val animPrefs = LocalAnimationPreferences.current
     val haptic = LocalHapticFeedback.current
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
-
-    val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val dashboard by viewModel.dashboard.collectAsStateWithLifecycle()
-    val activeParties by viewModel.activeParties.collectAsStateWithLifecycle()
-    val archivedParties by viewModel.archivedParties.collectAsStateWithLifecycle()
-    val allTransactions by viewModel.allTransactions.collectAsStateWithLifecycle()
-    val allInvoices by viewModel.allInvoices.collectAsStateWithLifecycle()
-    val allProducts by viewModel.allProducts.collectAsStateWithLifecycle()
-    val lowStockProducts by viewModel.lowStockProducts.collectAsStateWithLifecycle()
-    val recentAuditLogs by viewModel.recentAuditLogs.collectAsStateWithLifecycle()
-    val commLogs by viewModel.communicationLogs.collectAsStateWithLifecycle()
-    val stockMovements by viewModel.recentStockMovements.collectAsStateWithLifecycle()
-    val importState by viewModel.importState.collectAsStateWithLifecycle()
-    val localBackups by viewModel.localBackups.collectAsStateWithLifecycle()
 
     var txnModalRequest by remember { mutableStateOf<TransactionModalRequest?>(null) }
     var quickAddPartyType by remember { mutableStateOf<PartyType?>(null) }
@@ -370,9 +363,9 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val dy = available.y
-                if (dy < -12f) {
+                if (dy < -16f && isBottomBarVisible) {
                     isBottomBarVisible = false
-                } else if (dy > 10f) {
+                } else if (dy > 14f && !isBottomBarVisible) {
                     isBottomBarVisible = true
                 }
                 return Offset.Zero
@@ -484,7 +477,7 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                     topDestinations.forEach { dest ->
                         val selected = currentRoute == dest.route
                         val railInteraction = remember { MutableInteractionSource() }
-                        val railIconScale by animateFloatAsState(
+                        val railIconScaleState = animateFloatAsState(
                             targetValue = if (selected && animPrefs.allowDecorativeMotion) 1.12f else 1f,
                             animationSpec = KhataMotion.tabBounceSpring(animPrefs),
                             label = "railIconScale_${dest.route}"
@@ -498,8 +491,9 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                                     imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
                                     contentDescription = dest.label,
                                     modifier = Modifier.graphicsLayer {
-                                        scaleX = railIconScale
-                                        scaleY = railIconScale
+                                        val s = railIconScaleState.value
+                                        scaleX = s
+                                        scaleY = s
                                     }
                                 )
                             },
@@ -519,96 +513,34 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                 }
             }
 
+            // Pure GPU-driven bottom-bar hide/show progress (zero Scaffold innerPadding relayout on scroll)
+            val bottomBarHideProgress = animateFloatAsState(
+                targetValue = if (isBottomBarVisible) 0f else 1f,
+                animationSpec = KhataMotion.tweenSpec(
+                    prefs = animPrefs,
+                    baseMs = 200,
+                    easing = KhataMotion.EmphasizedDecelerate,
+                    essential = true
+                ),
+                label = "bottomBarHideProgress"
+            )
+            val density = LocalDensity.current
+            val fabBottomOffsetPx = remember(density) { with(density) { 80.dp.toPx() } }
+
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
             Scaffold(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxSize(),
                 containerColor = Color.Transparent,
-                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                bottomBar = {
-                    AnimatedVisibility(
-                        visible = !useRail && isTopLevel && isBottomBarVisible,
-                        enter = KhataMotion.bottomBarEnter(animPrefs),
-                        exit = KhataMotion.bottomBarExit(animPrefs)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .background(khataColors.effectiveGlassBarSurface)
-                                .drawBehind {
-                                    // Subtle luminous specular edge on top of Liquid Glass navigation bar
-                                    drawLine(
-                                        brush = Brush.horizontalGradient(
-                                            colors = listOf(
-                                                khataColors.glassBorderBottom.copy(alpha = 0.3f),
-                                                khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.40f else 0.90f),
-                                                khataColors.glassBorderBottom.copy(alpha = 0.3f)
-                                            )
-                                        ),
-                                        start = Offset(0f, 0.5f),
-                                        end = Offset(size.width, 0.5f),
-                                        strokeWidth = 1.dp.toPx()
-                                    )
-                                }
-                        ) {
-                            NavigationBar(
-                                containerColor = Color.Transparent,
-                                tonalElevation = 0.dp
-                            ) {
-                                topDestinations.forEach { dest ->
-                                    val selected = currentRoute == dest.route
-                                    val tabInteraction = remember { MutableInteractionSource() }
-                                    val iconScale by animateFloatAsState(
-                                        targetValue = if (selected && animPrefs.allowDecorativeMotion) 1.13f else 1f,
-                                        animationSpec = KhataMotion.tabBounceSpring(animPrefs),
-                                        label = "navIconScale_${dest.route}"
-                                    )
-                                    val iconOffsetY by animateFloatAsState(
-                                        targetValue = if (selected && animPrefs.allowDecorativeMotion) -3f else 0f,
-                                        animationSpec = KhataMotion.tabBounceSpring(animPrefs),
-                                        label = "navIconOffset_${dest.route}"
-                                    )
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = { navigateTopLevel(dest.route) },
-                                        interactionSource = tabInteraction,
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                                contentDescription = dest.label,
-                                                modifier = Modifier.graphicsLayer {
-                                                    scaleX = iconScale
-                                                    scaleY = iconScale
-                                                    translationY = iconOffsetY
-                                                }
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = dest.label,
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                                                ),
-                                                maxLines = 1,
-                                                softWrap = false,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                                            indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        ),
-                                        modifier = Modifier
-                                            .pressScale(tabInteraction, pressedScale = 0.90f)
-                                            .testTag(dest.testTag)
-                                    )
-                                }
-                            }
-                        }
-                    }
+                snackbarHost = {
+                    SnackbarHost(
+                        hostState = snackbarHostState,
+                        modifier = Modifier.padding(
+                            bottom = if (!useRail && isTopLevel) 84.dp else 0.dp
+                        )
+                    )
                 },
                 floatingActionButton = {
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = isTopLevel && currentRoute != ROUTE_SETTINGS,
                         enter = KhataMotion.fabEnter(animPrefs),
                         exit = KhataMotion.fabExit(animPrefs)
@@ -626,6 +558,12 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                             containerColor = MaterialTheme.colorScheme.primary,
                             contentColor = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier
+                                .padding(bottom = if (!useRail && isTopLevel) 80.dp else 0.dp)
+                                .graphicsLayer {
+                                    if (!useRail && isTopLevel) {
+                                        translationY = bottomBarHideProgress.value * fabBottomOffsetPx
+                                    }
+                                }
                                 .pressScale(fabInteraction, pressedScale = 0.92f)
                                 .testTag("fab_add_transaction")
                         )
@@ -706,6 +644,9 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                         }
                     ) {
                         composable(ROUTE_HOME) {
+                            val dashboard by viewModel.dashboard.collectAsStateWithLifecycle()
+                            val lowStockProducts by viewModel.lowStockProducts.collectAsStateWithLifecycle()
+                            val allTransactions by viewModel.allTransactions.collectAsStateWithLifecycle()
                             DashboardScreen(
                                 settings = settings,
                                 summary = dashboard,
@@ -744,6 +685,8 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                         }
 
                         composable(ROUTE_CUSTOMERS) {
+                            val activeParties by viewModel.activeParties.collectAsStateWithLifecycle()
+                            val archivedParties by viewModel.archivedParties.collectAsStateWithLifecycle()
                             CustomersScreen(
                                 activeParties = activeParties,
                                 archivedParties = archivedParties,
@@ -757,6 +700,8 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                         }
 
                         composable(ROUTE_SUPPLIERS) {
+                            val activeParties by viewModel.activeParties.collectAsStateWithLifecycle()
+                            val archivedParties by viewModel.archivedParties.collectAsStateWithLifecycle()
                             CustomersScreen(
                                 activeParties = activeParties,
                                 archivedParties = archivedParties,
@@ -770,6 +715,8 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                         }
 
                         composable(ROUTE_TRANSACTIONS) {
+                            val allTransactions by viewModel.allTransactions.collectAsStateWithLifecycle()
+                            val recentAuditLogs by viewModel.recentAuditLogs.collectAsStateWithLifecycle()
                             TransactionsScreen(
                                 transactions = allTransactions,
                                 auditLogs = recentAuditLogs,
@@ -785,6 +732,8 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                         }
 
                         composable(ROUTE_REPORTS) {
+                            val allTransactions by viewModel.allTransactions.collectAsStateWithLifecycle()
+                            val activeParties by viewModel.activeParties.collectAsStateWithLifecycle()
                             ReportsScreen(
                                 viewModel = viewModel,
                                 allTransactions = allTransactions,
@@ -821,6 +770,7 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                         }
 
                         composable(ROUTE_ADVANCED_SETTINGS) {
+                            val localBackups by viewModel.localBackups.collectAsStateWithLifecycle()
                             AdvancedSettingsScreen(
                                 settings = settings,
                                 localBackups = localBackups,
@@ -868,6 +818,7 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                         }
 
                         composable(ROUTE_IMPORT_WIZARD) {
+                            val importState by viewModel.importState.collectAsStateWithLifecycle()
                             ImportWizardScreen(
                                 state = importState,
                                 onInspectUris = viewModel::inspectBackupUris,
@@ -880,6 +831,8 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                         }
 
                         composable(ROUTE_REMINDERS) {
+                            val activeParties by viewModel.activeParties.collectAsStateWithLifecycle()
+                            val commLogs by viewModel.communicationLogs.collectAsStateWithLifecycle()
                             RemindersScreen(
                                 parties = activeParties,
                                 logs = commLogs,
@@ -891,6 +844,9 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                         }
 
                         composable(ROUTE_BILLING) {
+                            val allInvoices by viewModel.allInvoices.collectAsStateWithLifecycle()
+                            val activeParties by viewModel.activeParties.collectAsStateWithLifecycle()
+                            val allProducts by viewModel.allProducts.collectAsStateWithLifecycle()
                             BillingScreen(
                                 viewModel = viewModel,
                                 invoices = allInvoices,
@@ -901,6 +857,8 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                         }
 
                         composable(ROUTE_INVENTORY) {
+                            val allProducts by viewModel.allProducts.collectAsStateWithLifecycle()
+                            val stockMovements by viewModel.recentStockMovements.collectAsStateWithLifecycle()
                             InventoryScreen(
                                 viewModel = viewModel,
                                 products = allProducts,
@@ -936,6 +894,7 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                                 }
                             )
                         ) { entry ->
+                            val activeParties by viewModel.activeParties.collectAsStateWithLifecycle()
                             val pId = entry.arguments?.getLong("partyId")?.takeIf { it > 0L }
                             val amount = entry.arguments?.getLong("amountPaise") ?: 0L
                             UpiQrScreen(
@@ -950,15 +909,107 @@ private fun KhataProShell(viewModel: KhataProViewModel) {
                     }
                 }
             }
+
+            if (!useRail && isTopLevel) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .graphicsLayer {
+                            val p = bottomBarHideProgress.value
+                            translationY = size.height * p
+                            alpha = (1f - p * 0.4f).coerceIn(0f, 1f)
+                        }
+                        .background(khataColors.effectiveGlassBarSurface)
+                        .drawWithCache {
+                            val rimBrush = Brush.horizontalGradient(
+                                colors = listOf(
+                                    khataColors.glassBorderBottom.copy(alpha = 0.3f),
+                                    khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.40f else 0.90f),
+                                    khataColors.glassBorderBottom.copy(alpha = 0.3f)
+                                )
+                            )
+                            val strokePx = 1.dp.toPx()
+                            val end = Offset(size.width, 0.5f)
+                            onDrawBehind {
+                                drawLine(
+                                    brush = rimBrush,
+                                    start = Offset(0f, 0.5f),
+                                    end = end,
+                                    strokeWidth = strokePx
+                                )
+                            }
+                        }
+                ) {
+                    NavigationBar(
+                        containerColor = Color.Transparent,
+                        tonalElevation = 0.dp
+                    ) {
+                        topDestinations.forEach { dest ->
+                            val selected = currentRoute == dest.route
+                            val tabInteraction = remember { MutableInteractionSource() }
+                            val iconScaleState = animateFloatAsState(
+                                targetValue = if (selected && animPrefs.allowDecorativeMotion) 1.13f else 1f,
+                                animationSpec = KhataMotion.tabBounceSpring(animPrefs),
+                                label = "navIconScale_${dest.route}"
+                            )
+                            val iconOffsetYState = animateFloatAsState(
+                                targetValue = if (selected && animPrefs.allowDecorativeMotion) -3f else 0f,
+                                animationSpec = KhataMotion.tabBounceSpring(animPrefs),
+                                label = "navIconOffset_${dest.route}"
+                            )
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { navigateTopLevel(dest.route) },
+                                interactionSource = tabInteraction,
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = dest.label,
+                                        modifier = Modifier.graphicsLayer {
+                                            val s = iconScaleState.value
+                                            scaleX = s
+                                            scaleY = s
+                                            translationY = iconOffsetYState.value
+                                        }
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = dest.label,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
+                                        ),
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                ),
+                                modifier = Modifier
+                                    .pressScale(tabInteraction, pressedScale = 0.90f)
+                                    .testTag(dest.testTag)
+                            )
+                        }
+                    }
+                }
+            }
+            }
         }
     }
     }
 
-    // Global Add / Edit Transaction Modal
+    // Global Add / Edit Transaction Modal (collects activeParties only while open)
     txnModalRequest?.let { req ->
+        val modalParties by viewModel.activeParties.collectAsStateWithLifecycle()
         TransactionEditorDialog(
             viewModel = viewModel,
-            activeParties = activeParties,
+            activeParties = modalParties,
             editingTransactionId = req.editingTransactionId,
             preselectedPartyId = req.preselectedPartyId,
             preselectedType = req.preselectedType,

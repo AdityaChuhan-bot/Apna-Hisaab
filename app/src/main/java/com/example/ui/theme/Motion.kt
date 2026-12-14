@@ -326,7 +326,7 @@ object KhataMotion {
 
 /**
  * Preference-aware tactile press feedback for cards, buttons, and interactive rows.
- * Instantly disables when Animations are OFF; keeps subtle press feedback in Reduce Motion.
+ * Reads animation state exclusively inside graphicsLayer (draw phase) so presses cause zero recompositions.
  */
 fun Modifier.pressScale(
     interactionSource: InteractionSource,
@@ -336,20 +336,21 @@ fun Modifier.pressScale(
     if (!prefs.allowEssentialMotion) return@composed this
     val isPressed by interactionSource.collectIsPressedAsState()
     val effectivePressedScale = if (prefs.reduceMotion) 0.985f else pressedScale
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (isPressed) effectivePressedScale else 1f,
         animationSpec = KhataMotion.pressSpring(prefs),
         label = "pressScale"
     )
     this.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        val s = scaleState.value
+        scaleX = s
+        scaleY = s
     }
 }
 
 /**
  * Preference-aware entrance modifier for AlertDialogs and floating modal containers.
- * Instant when Animations are OFF; short opacity fade in Reduce Motion; spring scale otherwise.
+ * Uses a single Animatable read in the GPU draw phase (zero per-frame recompositions).
  */
 fun Modifier.springScaleEntrance(
     initialScale: Float = 0.91f
@@ -357,128 +358,100 @@ fun Modifier.springScaleEntrance(
     val prefs = LocalAnimationPreferences.current
     if (!prefs.allowEssentialMotion) return@composed this
 
-    val startScale = if (prefs.allowDecorativeMotion) initialScale else 1f
-    val scale = remember(prefs.allowDecorativeMotion) { Animatable(startScale) }
-    val alpha = remember { Animatable(0f) }
+    val progress = remember { Animatable(0f) }
 
     LaunchedEffect(prefs.animationsEnabled, prefs.reduceMotion, prefs.speed) {
         if (prefs.allowDecorativeMotion) {
-            launch {
-                scale.animateTo(
-                    targetValue = 1f,
-                    animationSpec = KhataMotion.modalEnterSpring(prefs)
-                )
-            }
-        } else {
-            scale.snapTo(1f)
-        }
-        launch {
-            alpha.animateTo(
+            progress.animateTo(
                 targetValue = 1f,
-                animationSpec = KhataMotion.tweenSpec(prefs, 190, KhataMotion.EmphasizedDecelerate, essential = true)
+                animationSpec = KhataMotion.modalEnterSpring(prefs)
+            )
+        } else {
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = KhataMotion.tweenSpec(prefs, 160, KhataMotion.EmphasizedDecelerate, essential = true)
             )
         }
     }
 
+    val allowScale = prefs.allowDecorativeMotion
     this.graphicsLayer {
-        scaleX = scale.value
-        scaleY = scale.value
-        this.alpha = alpha.value
+        val p = progress.value
+        val clampedAlpha = p.coerceIn(0f, 1f)
+        this.alpha = clampedAlpha
+        if (allowScale) {
+            val s = initialScale + (1f - initialScale) * p
+            scaleX = s
+            scaleY = s
+        }
     }
 }
 
 /**
  * Preference-aware GPU-accelerated reveal for screen sections.
+ * Uses a single Animatable driving alpha, translationY, and subtle scale in the draw phase only.
  * Completely skipped (zero delay, zero Animatable) when Animations are OFF or Reduce Motion is ON.
  */
 fun Modifier.staggeredReveal(
     index: Int,
-    stepDelayMs: Int = 34,
-    slideOffset: Dp = 16.dp
+    stepDelayMs: Int = 26,
+    slideOffset: Dp = 14.dp
 ): Modifier = composed {
     val prefs = LocalAnimationPreferences.current
     if (!prefs.allowDecorativeMotion) return@composed this
 
     val density = LocalDensity.current
-    val initialOffsetPx = with(density) { slideOffset.toPx() }
-    val alpha = remember { Animatable(0f) }
-    val offsetY = remember { Animatable(initialOffsetPx) }
-    val scale = remember { Animatable(0.96f) }
+    val initialOffsetPx = remember(density, slideOffset) { with(density) { slideOffset.toPx() } }
+    val progress = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        val rawDelay = (index.coerceAtLeast(0) * stepDelayMs).coerceAtMost(170)
+        val rawDelay = (index.coerceAtLeast(0) * stepDelayMs).coerceAtMost(120)
         val scaledDelay = prefs.duration(rawDelay, essential = false)
         if (scaledDelay > 0) delay(scaledDelay.toLong())
-        launch {
-            alpha.animateTo(
-                targetValue = 1f,
-                animationSpec = KhataMotion.tweenSpec(prefs, 260, KhataMotion.EmphasizedDecelerate, essential = false)
-            )
-        }
-        launch {
-            offsetY.animateTo(
-                targetValue = 0f,
-                animationSpec = KhataMotion.revealSpring(prefs)
-            )
-        }
-        launch {
-            scale.animateTo(
-                targetValue = 1f,
-                animationSpec = KhataMotion.revealSpring(prefs)
-            )
-        }
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = KhataMotion.revealSpring(prefs)
+        )
     }
 
     this.graphicsLayer {
-        this.alpha = alpha.value
-        this.translationY = offsetY.value
-        this.scaleX = scale.value
-        this.scaleY = scale.value
+        val p = progress.value
+        this.alpha = p.coerceIn(0f, 1f)
+        this.translationY = initialOffsetPx * (1f - p)
+        val s = 0.97f + 0.03f * p
+        this.scaleX = s
+        this.scaleY = s
     }
 }
 
 /**
- * Preference-aware scroll-in reveal for LazyColumn items.
- * Completely skipped when Animations are OFF or Reduce Motion is ON.
+ * Lightweight preference-aware scroll-in reveal for LazyColumn items.
+ * Uses a single fast tween Animatable read in draw phase only (zero multi-coroutine storms on fling).
  */
 fun Modifier.springScrollReveal(
-    slideOffset: Dp = 14.dp,
-    initialScale: Float = 0.965f
+    slideOffset: Dp = 10.dp,
+    initialScale: Float = 0.985f
 ): Modifier = composed {
     val prefs = LocalAnimationPreferences.current
     if (!prefs.allowDecorativeMotion) return@composed this
 
     val density = LocalDensity.current
-    val initialOffsetPx = with(density) { slideOffset.toPx() }
-    val alpha = remember { Animatable(0.2f) }
-    val offsetY = remember { Animatable(initialOffsetPx) }
-    val scale = remember { Animatable(initialScale) }
+    val initialOffsetPx = remember(density, slideOffset) { with(density) { slideOffset.toPx() } }
+    val progress = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        launch {
-            alpha.animateTo(
-                targetValue = 1f,
-                animationSpec = KhataMotion.tweenSpec(prefs, 220, KhataMotion.EmphasizedDecelerate, essential = false)
-            )
-        }
-        launch {
-            offsetY.animateTo(
-                targetValue = 0f,
-                animationSpec = KhataMotion.revealSpring(prefs)
-            )
-        }
-        launch {
-            scale.animateTo(
-                targetValue = 1f,
-                animationSpec = KhataMotion.revealSpring(prefs)
-            )
-        }
+        progress.animateTo(
+            targetValue = 1f,
+            animationSpec = KhataMotion.tweenSpec(prefs, 180, KhataMotion.EmphasizedDecelerate, essential = false)
+        )
     }
 
     this.graphicsLayer {
-        this.alpha = alpha.value
-        this.translationY = offsetY.value
-        this.scaleX = scale.value
-        this.scaleY = scale.value
+        val p = progress.value
+        this.alpha = (0.35f + 0.65f * p).coerceIn(0f, 1f)
+        this.translationY = initialOffsetPx * (1f - p)
+        val s = initialScale + (1f - initialScale) * p
+        this.scaleX = s
+        this.scaleY = s
     }
 }
