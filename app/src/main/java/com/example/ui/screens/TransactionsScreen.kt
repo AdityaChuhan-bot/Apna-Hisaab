@@ -62,6 +62,7 @@ import com.example.ui.theme.KhataTokens
 import com.example.ui.theme.LocalKhataColors
 import com.example.ui.theme.springScrollReveal
 import com.example.ui.theme.staggeredReveal
+import com.example.ui.theme.LocalAnimationPreferences
 import com.example.util.DateUtils
 import com.example.util.MoneyUtils
 
@@ -87,6 +88,7 @@ fun TransactionsScreen(
 ) {
     val strings = LocalKhataStrings.current
     val khataColors = LocalKhataColors.current
+    val animPrefs = LocalAnimationPreferences.current
     val bottomBarScrollConnection = LocalBottomBarScrollConnection.current
 
     var showAuditTrail by remember { mutableStateOf(false) }
@@ -201,10 +203,7 @@ fun TransactionsScreen(
 
             AnimatedContent(
                 targetState = showAuditTrail,
-                transitionSpec = {
-                    fadeIn(tween(180, easing = KhataMotion.EmphasizedDecelerate)) togetherWith
-                        fadeOut(tween(120, easing = KhataMotion.StandardEasing))
-                },
+                transitionSpec = { KhataMotion.contentTransform(animPrefs) },
                 label = "transactionsTabContent",
                 modifier = Modifier.weight(1f)
             ) { auditMode ->
@@ -341,9 +340,9 @@ fun TransactionsScreen(
                                                     .staggeredReveal(idx.coerceAtMost(5))
                                                     .springScrollReveal()
                                                     .animateItem(
-                                                        fadeInSpec = tween(220, easing = KhataMotion.EmphasizedDecelerate),
-                                                        fadeOutSpec = tween(150),
-                                                        placementSpec = KhataMotion.listPlacementSpring
+                                                        fadeInSpec = KhataMotion.listFadeInSpec(animPrefs),
+                                                        fadeOutSpec = KhataMotion.listFadeOutSpec(animPrefs),
+                                                        placementSpec = KhataMotion.listPlacementSpec(animPrefs)
                                                     ),
                                                 cornerRadius = KhataTokens.CardRadius,
                                                 contentPadding = KhataTokens.CompactCardPadding,
@@ -400,9 +399,9 @@ fun TransactionsScreen(
                                             .staggeredReveal(idx.coerceAtMost(5))
                                             .springScrollReveal()
                                             .animateItem(
-                                                fadeInSpec = tween(220, easing = KhataMotion.EmphasizedDecelerate),
-                                                fadeOutSpec = tween(150),
-                                                placementSpec = KhataMotion.listPlacementSpring
+                                                fadeInSpec = KhataMotion.listFadeInSpec(animPrefs),
+                                                fadeOutSpec = KhataMotion.listFadeOutSpec(animPrefs),
+                                                placementSpec = KhataMotion.listPlacementSpec(animPrefs)
                                             ),
                                         cornerRadius = KhataTokens.CardRadius,
                                         contentPadding = KhataTokens.CompactCardPadding

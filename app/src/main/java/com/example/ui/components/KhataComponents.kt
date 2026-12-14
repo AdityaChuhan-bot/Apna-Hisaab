@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -76,17 +77,21 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -102,7 +107,9 @@ import coil.request.ImageRequest
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataNumericTypography
 import com.example.ui.theme.KhataTokens
+import com.example.ui.theme.LocalAnimationPreferences
 import com.example.ui.theme.LocalKhataColors
+import com.example.ui.theme.SupportsLiquidBlur
 import com.example.ui.theme.pressScale
 import com.example.util.DateUtils
 import com.example.util.MoneyUtils
@@ -138,8 +145,93 @@ suspend fun SnackbarHostState.showErrorWithRetry(
 }
 
 /**
- * Consistent secondary-screen TopAppBar with zero double status-bar insets,
- * title in titleMedium, accessible 48.dp back chevron, optional actions, and hairline divider.
+ * Static Liquid Glass atmospheric canvas rendered behind the app shell.
+ * Applies a one-pass static RenderEffect BlurEffect on API 31+ (zero per-frame shaders at rest)
+ * and falls back cleanly to soft, low-overhead radial gradients on API < 31.
+ */
+@Composable
+fun LiquidGlassBackdrop(
+    modifier: Modifier = Modifier,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val khataColors = LocalKhataColors.current
+    val baseBg = MaterialTheme.colorScheme.background
+    val density = LocalDensity.current
+    val blurRadiusPx = remember(density) { with(density) { 42.dp.toPx() } }
+
+    Box(modifier = modifier.fillMaxSize().background(baseBg)) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    if (SupportsLiquidBlur) {
+                        Modifier.graphicsLayer {
+                            renderEffect = BlurEffect(blurRadiusPx, blurRadiusPx, TileMode.Decal)
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
+        ) {
+            val w = size.width
+            val h = size.height
+            if (w <= 0f || h <= 0f) return@Canvas
+
+            val fallbackScale = if (SupportsLiquidBlur) 1f else 0.55f
+
+            // Upper-right cobalt/navy refraction orb
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        khataColors.glassAmbientOrbPrimary.copy(
+                            alpha = khataColors.glassAmbientOrbPrimary.alpha * fallbackScale
+                        ),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.88f, h * 0.12f),
+                    radius = w * 0.72f
+                ),
+                radius = w * 0.72f,
+                center = Offset(w * 0.88f, h * 0.12f)
+            )
+            // Lower-left refined emerald refraction orb
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        khataColors.glassAmbientOrbAccent.copy(
+                            alpha = khataColors.glassAmbientOrbAccent.alpha * fallbackScale
+                        ),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.10f, h * 0.76f),
+                    radius = w * 0.68f
+                ),
+                radius = w * 0.68f,
+                center = Offset(w * 0.10f, h * 0.76f)
+            )
+            // Mid-canvas cool platinum glow
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        khataColors.glassAmbientOrbPlatinum.copy(
+                            alpha = khataColors.glassAmbientOrbPlatinum.alpha * fallbackScale
+                        ),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.52f, h * 0.42f),
+                    radius = w * 0.60f
+                ),
+                radius = w * 0.60f,
+                center = Offset(w * 0.52f, h * 0.42f)
+            )
+        }
+        content()
+    }
+}
+
+/**
+ * Consistent secondary-screen Liquid Glass TopAppBar with zero double status-bar insets,
+ * translucent frosted fill (solid fallback on API < 31), specular top rim, and hairline divider.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,7 +244,22 @@ fun KhataTopAppBar(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
-    Column(modifier = modifier.fillMaxWidth()) {
+    val khataColors = LocalKhataColors.current
+    val barColor = khataColors.effectiveGlassBarSurface
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(barColor)
+            .drawBehind {
+                drawLine(
+                    color = khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.16f else 0.55f),
+                    start = Offset(0f, 0.5f),
+                    end = Offset(size.width, 0.5f),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+    ) {
         TopAppBar(
             windowInsets = WindowInsets(0, 0, 0, 0),
             title = {
@@ -198,13 +305,13 @@ fun KhataTopAppBar(
             },
             actions = actions,
             colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-                scrolledContainerColor = MaterialTheme.colorScheme.surface
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent
             )
         )
         HorizontalDivider(
             thickness = KhataTokens.DividerThickness,
-            color = MaterialTheme.colorScheme.outlineVariant
+            color = khataColors.glassBorderBottom.copy(alpha = if (khataColors.isDark) 0.5f else 0.35f)
         )
     }
 }
@@ -256,8 +363,9 @@ fun KhataPullToRefreshBox(
 }
 
 /**
- * Standardized fintech surface card with crisp hairline border (DarkCardBorder in dark mode),
- * clean elevation, and tactile pressScale feedback.
+ * Liquid Glass fintech surface card with translucent tinted fill (higher-opacity fallback on API < 31),
+ * soft top-left inner specular highlight, refractive gradient border, subtle depth shadow,
+ * and preference-aware tactile pressScale feedback.
  */
 @Composable
 fun GlassCard(
@@ -269,39 +377,98 @@ fun GlassCard(
 ) {
     val khataColors = LocalKhataColors.current
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
-    val border = remember(khataColors.glassBorder) {
-        BorderStroke(KhataTokens.CardBorderWidth, khataColors.glassBorder)
+    val borderBrush = remember(khataColors.glassBorderTop, khataColors.glassBorderBottom) {
+        Brush.linearGradient(
+            colors = listOf(khataColors.glassBorderTop, khataColors.glassBorderBottom),
+            start = Offset.Zero,
+            end = Offset(600f, 600f)
+        )
     }
+    val border = remember(borderBrush) {
+        BorderStroke(KhataTokens.CardBorderWidth, borderBrush)
+    }
+    val cardElevation = if (khataColors.isDark) {
+        KhataTokens.GlassCardElevationDark
+    } else {
+        KhataTokens.GlassCardElevationLight
+    }
+    val innerRefractionModifier = Modifier.drawBehind {
+        // Subtle inner top-to-bottom specular sheen simulating liquid glass refraction
+        drawRect(
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.14f else 0.50f),
+                    Color.Transparent,
+                    khataColors.glassHighlightBottom
+                ),
+                start = Offset(0f, 0f),
+                end = Offset(size.width * 0.75f, size.height)
+            )
+        )
+        // Soft luminous inner top specular edge
+        drawLine(
+            brush = Brush.horizontalGradient(
+                colors = listOf(
+                    Color.Transparent,
+                    khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.32f else 0.85f),
+                    Color.Transparent
+                )
+            ),
+            start = Offset(size.width * 0.08f, 1.dp.toPx()),
+            end = Offset(size.width * 0.92f, 1.dp.toPx()),
+            strokeWidth = 1.dp.toPx()
+        )
+    }
+
     if (onClick != null) {
         val interactionSource = remember { MutableInteractionSource() }
         Surface(
             onClick = onClick,
             interactionSource = interactionSource,
-            modifier = modifier.pressScale(interactionSource),
+            modifier = modifier
+                .pressScale(interactionSource)
+                .shadow(
+                    elevation = cardElevation,
+                    shape = shape,
+                    ambientColor = khataColors.glassShadow,
+                    spotColor = khataColors.glassShadow
+                ),
             shape = shape,
-            color = khataColors.glassSurface,
+            color = khataColors.effectiveGlassCardSurface,
             border = border,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp
         ) {
-            Column(modifier = Modifier.padding(contentPadding), content = content)
+            Column(
+                modifier = innerRefractionModifier.padding(contentPadding),
+                content = content
+            )
         }
     } else {
         Surface(
-            modifier = modifier,
+            modifier = modifier.shadow(
+                elevation = cardElevation,
+                shape = shape,
+                ambientColor = khataColors.glassShadow,
+                spotColor = khataColors.glassShadow
+            ),
             shape = shape,
-            color = khataColors.glassSurface,
+            color = khataColors.effectiveGlassCardSurface,
             border = border,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp
         ) {
-            Column(modifier = Modifier.padding(contentPadding), content = content)
+            Column(
+                modifier = innerRefractionModifier.padding(contentPadding),
+                content = content
+            )
         }
     }
 }
 
 /**
- * Reusable shimmer skeleton card that adapts cleanly to both Light and Dark Navy Platinum themes.
+ * Reusable shimmer skeleton card that adapts cleanly to Light/Dark Liquid Glass themes
+ * and disables infinite GPU animation automatically when Animations are OFF or Reduce Motion is ON.
  */
 @Composable
 fun ShimmerCard(
@@ -309,25 +476,37 @@ fun ShimmerCard(
     showAvatar: Boolean = true
 ) {
     val khataColors = LocalKhataColors.current
-    val transition = rememberInfiniteTransition(label = "shimmer")
-    val translateAnim by transition.animateFloat(
-        initialValue = -300f,
-        targetValue = 900f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1150, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "shimmerOffset"
-    )
-    val shimmerBrush = Brush.linearGradient(
-        colors = listOf(
-            khataColors.shimmerBase,
-            khataColors.shimmerHighlight,
-            khataColors.shimmerBase
-        ),
-        start = Offset(translateAnim, 0f),
-        end = Offset(translateAnim + 320f, 180f)
-    )
+    val animPrefs = LocalAnimationPreferences.current
+
+    val shimmerBrush = if (animPrefs.allowDecorativeMotion) {
+        val transition = rememberInfiniteTransition(label = "shimmer")
+        val durationMs = animPrefs.duration(KhataMotion.DURATION_SHIMMER_MS, essential = false)
+            .coerceAtLeast(350)
+        val translateAnim by transition.animateFloat(
+            initialValue = -300f,
+            targetValue = 900f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = durationMs, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "shimmerOffset"
+        )
+        Brush.linearGradient(
+            colors = listOf(
+                khataColors.shimmerBase,
+                khataColors.shimmerHighlight,
+                khataColors.shimmerBase
+            ),
+            start = Offset(translateAnim, 0f),
+            end = Offset(translateAnim + 320f, 180f)
+        )
+    } else {
+        Brush.linearGradient(
+            colors = listOf(khataColors.shimmerBase, khataColors.shimmerHighlight),
+            start = Offset.Zero,
+            end = Offset(420f, 180f)
+        )
+    }
 
     GlassCard(
         modifier = modifier.fillMaxWidth(),
@@ -397,8 +576,8 @@ fun ShimmerListPlaceholder(
 }
 
 /**
- * Smoothly rolls rupee balances from ₹0 on first appearance / re-entry and whenever amounts change,
- * using a graceful deceleration curve so the motion feels fluid and tangible.
+ * Smoothly rolls rupee balances when decorative animations are active,
+ * and snaps immediately when Animations are OFF or Reduce Motion is enabled.
  */
 @Composable
 fun AnimatedRupeeText(
@@ -411,21 +590,31 @@ fun AnimatedRupeeText(
     animateOnFirstLoad: Boolean = true,
     durationMillis: Int = KhataMotion.DURATION_AMOUNT_MS
 ) {
-    val startVal = remember { if (animateOnFirstLoad) 0f else paise.toFloat() }
+    val animPrefs = LocalAnimationPreferences.current
+    val shouldAnimate = animPrefs.allowDecorativeMotion
+    val startVal = remember(shouldAnimate) {
+        if (animateOnFirstLoad && shouldAnimate) 0f else paise.toFloat()
+    }
     val animatedPaise = remember { Animatable(startVal) }
-    LaunchedEffect(paise) {
-        if (animatedPaise.value.roundToLong() != paise) {
+
+    LaunchedEffect(paise, shouldAnimate, animPrefs.speed) {
+        if (!shouldAnimate) {
+            animatedPaise.snapTo(paise.toFloat())
+        } else if (animatedPaise.value.roundToLong() != paise) {
             animatedPaise.animateTo(
                 targetValue = paise.toFloat(),
-                animationSpec = tween(
-                    durationMillis = durationMillis,
-                    easing = KhataMotion.AmountRollEasing
+                animationSpec = KhataMotion.tweenSpec(
+                    prefs = animPrefs,
+                    baseMs = durationMillis,
+                    easing = KhataMotion.AmountRollEasing,
+                    essential = false
                 )
             )
         }
     }
+    val displayPaise = if (shouldAnimate) animatedPaise.value.roundToLong() else paise
     Text(
-        text = MoneyUtils.formatRupees(animatedPaise.value.roundToLong(), showSign = showSign),
+        text = MoneyUtils.formatRupees(displayPaise, showSign = showSign),
         style = style,
         color = color,
         maxLines = maxLines,
@@ -435,8 +624,8 @@ fun AnimatedRupeeText(
 }
 
 /**
- * Executive Deep Navy Hero Container with subtle multi-layer gradient mesh background,
- * soft shadow elevation, and crisp platinum rim border.
+ * Executive Deep Navy Liquid Glass Hero Container with static blurred ambient mesh layer (API 31+,
+ * clean radial gradient fallback below API 31), specular glass sheen, soft shadow, and refractive rim.
  */
 @Composable
 fun HeroGlassCard(
@@ -445,6 +634,19 @@ fun HeroGlassCard(
 ) {
     val khataColors = LocalKhataColors.current
     val shape = remember { RoundedCornerShape(KhataTokens.HeroRadius) }
+    val density = LocalDensity.current
+    val meshBlurPx = remember(density) { with(density) { 26.dp.toPx() } }
+    val heroBorderBrush = remember(khataColors.heroBorder, khataColors.onHero) {
+        Brush.linearGradient(
+            colors = listOf(
+                khataColors.onHero.copy(alpha = 0.34f),
+                khataColors.heroBorder,
+                khataColors.onHero.copy(alpha = 0.12f)
+            ),
+            start = Offset.Zero,
+            end = Offset(800f, 600f)
+        )
+    }
 
     Box(
         modifier = modifier
@@ -463,45 +665,83 @@ fun HeroGlassCard(
                     end = Offset(920f, 680f)
                 )
             )
-            .drawBehind {
-                // Subtle gradient mesh highlight — upper right cobalt atmospheric sheen
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(khataColors.heroMeshGlowPrimary, Color.Transparent),
-                        center = Offset(size.width * 0.88f, size.height * 0.14f),
-                        radius = size.maxDimension * 0.62f
-                    ),
-                    radius = size.maxDimension * 0.62f,
-                    center = Offset(size.width * 0.88f, size.height * 0.14f)
-                )
-                // Subtle emerald fintech mesh glow — lower left accent
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(khataColors.heroMeshGlowAccent, Color.Transparent),
-                        center = Offset(size.width * 0.12f, size.height * 0.92f),
-                        radius = size.maxDimension * 0.50f
-                    ),
-                    radius = size.maxDimension * 0.50f,
-                    center = Offset(size.width * 0.12f, size.height * 0.92f)
-                )
-                // Crisp architectural top platinum edge rule
-                drawLine(
-                    color = khataColors.onHero.copy(alpha = if (khataColors.isDark) 0.10f else 0.16f),
-                    start = Offset(0f, 1f),
-                    end = Offset(size.width, 1f),
-                    strokeWidth = KhataTokens.CardBorderWidth.toPx()
-                )
-            }
-            .border(BorderStroke(KhataTokens.CardBorderWidth, khataColors.heroBorder), shape)
-            .padding(KhataTokens.HeroPadding)
+            .border(BorderStroke(KhataTokens.CardBorderWidth, heroBorderBrush), shape)
     ) {
-        Column(content = content)
+        // Static ambient mesh layer (blurred only on API 31+; never blurs foreground text)
+        Canvas(
+            modifier = Modifier
+                .matchParentSize()
+                .then(
+                    if (SupportsLiquidBlur) {
+                        Modifier.graphicsLayer {
+                            renderEffect = BlurEffect(meshBlurPx, meshBlurPx, TileMode.Decal)
+                        }
+                    } else {
+                        Modifier
+                    }
+                )
+        ) {
+            // Upper-right cobalt atmospheric bloom
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(khataColors.heroMeshGlowPrimary, Color.Transparent),
+                    center = Offset(size.width * 0.86f, size.height * 0.14f),
+                    radius = size.maxDimension * 0.60f
+                ),
+                radius = size.maxDimension * 0.60f,
+                center = Offset(size.width * 0.86f, size.height * 0.14f)
+            )
+            // Lower-left emerald fintech bloom
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(khataColors.heroMeshGlowAccent, Color.Transparent),
+                    center = Offset(size.width * 0.12f, size.height * 0.90f),
+                    radius = size.maxDimension * 0.48f
+                ),
+                radius = size.maxDimension * 0.48f,
+                center = Offset(size.width * 0.12f, size.height * 0.90f)
+            )
+        }
+
+        // Foreground glass specular sheen + content
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawBehind {
+                    // Subtle diagonal liquid glass highlight across top-left corner
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                khataColors.onHero.copy(alpha = if (khataColors.isDark) 0.10f else 0.14f),
+                                Color.Transparent
+                            ),
+                            start = Offset(0f, 0f),
+                            end = Offset(size.width * 0.65f, size.height * 0.55f)
+                        )
+                    )
+                    // Luminous specular top rim
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                khataColors.onHero.copy(alpha = if (khataColors.isDark) 0.24f else 0.34f),
+                                Color.Transparent
+                            )
+                        ),
+                        start = Offset(size.width * 0.08f, 1.dp.toPx()),
+                        end = Offset(size.width * 0.92f, 1.dp.toPx()),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+                .padding(KhataTokens.HeroPadding),
+            content = content
+        )
     }
 }
 
 /**
  * Smooth 7-day Bezier cashflow sparkline drawn on Canvas with gradient area fill
- * and a soft glowing terminal point.
+ * and glowing terminal point. Respects AnimationPreferences (instant draw when disabled/reduced).
  */
 @Composable
 fun CashflowSparkline(
@@ -510,16 +750,26 @@ fun CashflowSparkline(
     modifier: Modifier = Modifier,
     contentDescription: String = "7-day net cashflow trend"
 ) {
+    val animPrefs = LocalAnimationPreferences.current
     val safePoints = remember(points) {
         if (points.size >= 2) points else listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f)
     }
-    val progress = remember { Animatable(0f) }
-    LaunchedEffect(safePoints) {
-        progress.snapTo(0f)
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 720, easing = KhataMotion.EmphasizedDecelerate)
-        )
+    val progress = remember { Animatable(if (animPrefs.allowDecorativeMotion) 0f else 1f) }
+    LaunchedEffect(safePoints, animPrefs.allowDecorativeMotion, animPrefs.speed) {
+        if (!animPrefs.allowDecorativeMotion) {
+            progress.snapTo(1f)
+        } else {
+            progress.snapTo(0f)
+            progress.animateTo(
+                targetValue = 1f,
+                animationSpec = KhataMotion.tweenSpec(
+                    prefs = animPrefs,
+                    baseMs = KhataMotion.DURATION_SPARKLINE_MS,
+                    easing = KhataMotion.EmphasizedDecelerate,
+                    essential = false
+                )
+            )
+        }
     }
 
     Canvas(
@@ -544,7 +794,6 @@ fun CashflowSparkline(
             Offset(x, y)
         }
 
-        // Subtle baseline reference
         drawLine(
             color = lineColor.copy(alpha = 0.18f),
             start = Offset(0f, h - padY * 0.4f),
@@ -552,27 +801,28 @@ fun CashflowSparkline(
             strokeWidth = 1.dp.toPx()
         )
 
+        val pVal = if (animPrefs.allowDecorativeMotion) progress.value else 1f
         val strokePath = Path()
         val fillPath = Path()
         coords.forEachIndexed { idx, pt ->
-            val animX = pt.x * progress.value
-            val animY = h * 0.5f + (pt.y - h * 0.5f) * progress.value
+            val animX = pt.x * pVal
+            val animY = h * 0.5f + (pt.y - h * 0.5f) * pVal
             if (idx == 0) {
                 strokePath.moveTo(animX, animY)
                 fillPath.moveTo(animX, h)
                 fillPath.lineTo(animX, animY)
             } else {
                 val prev = coords[idx - 1]
-                val prevX = prev.x * progress.value
-                val prevY = h * 0.5f + (prev.y - h * 0.5f) * progress.value
+                val prevX = prev.x * pVal
+                val prevY = h * 0.5f + (prev.y - h * 0.5f) * pVal
                 val ctrlX = (prevX + animX) / 2f
                 strokePath.cubicTo(ctrlX, prevY, ctrlX, animY, animX, animY)
                 fillPath.cubicTo(ctrlX, prevY, ctrlX, animY, animX, animY)
             }
         }
         val lastPt = coords.last()
-        val lastX = lastPt.x * progress.value
-        val lastY = h * 0.5f + (lastPt.y - h * 0.5f) * progress.value
+        val lastX = lastPt.x * pVal
+        val lastY = h * 0.5f + (lastPt.y - h * 0.5f) * pVal
         fillPath.lineTo(lastX, h)
         fillPath.close()
 
@@ -593,7 +843,6 @@ fun CashflowSparkline(
                 join = StrokeJoin.Round
             )
         )
-        // Glowing end dot
         drawCircle(
             color = lineColor.copy(alpha = 0.28f),
             radius = 5.5.dp.toPx(),
@@ -608,7 +857,7 @@ fun CashflowSparkline(
 }
 
 /**
- * Sticky date section header with clean background surface and thin hairline divider.
+ * Sticky date section header styled with translucent Liquid Glass fill and subtle hairline divider.
  */
 @Composable
 fun KhataStickyDateHeader(
@@ -616,15 +865,17 @@ fun KhataStickyDateHeader(
     countLabel: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val khataColors = LocalKhataColors.current
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.background
+        color = khataColors.effectiveGlassBarSurface,
+        shape = RoundedCornerShape(KhataTokens.ControlRadius)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = KhataTokens.SpacingSm),
+                    .padding(horizontal = KhataTokens.SpacingSm, vertical = KhataTokens.SpacingSm),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -643,7 +894,7 @@ fun KhataStickyDateHeader(
             }
             HorizontalDivider(
                 thickness = KhataTokens.DividerThickness,
-                color = MaterialTheme.colorScheme.outlineVariant
+                color = khataColors.glassBorderBottom.copy(alpha = 0.4f)
             )
         }
     }
@@ -698,6 +949,7 @@ fun KhataSearchField(
     placeholder: String,
     modifier: Modifier = Modifier
 ) {
+    val khataColors = LocalKhataColors.current
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
@@ -737,9 +989,9 @@ fun KhataSearchField(
         textStyle = MaterialTheme.typography.bodyMedium,
         shape = RoundedCornerShape(KhataTokens.ControlRadius),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-            unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+            focusedContainerColor = khataColors.effectiveGlassCardSurface,
+            unfocusedContainerColor = khataColors.effectiveGlassCardSurface,
+            unfocusedBorderColor = khataColors.glassBorderBottom,
             focusedBorderColor = MaterialTheme.colorScheme.primary
         ),
         modifier = modifier.fillMaxWidth()

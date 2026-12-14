@@ -107,12 +107,46 @@ val OnSemanticActionDark = Color(0xFF06151C)
 // Scannable QR Code Quiet-Zone Surface
 val QrQuietZoneWhite = Color(0xFFFFFFFF)
 
+// ============================================================================
+// Liquid Glass Surface, Specular Edge, Shadow & Ambient Backdrop Tokens
+// (Layered over Material 3 Navy Platinum — separate Light & Dark calibration)
+// ============================================================================
+val GlassCardSurfaceLight = Color(0xD4FFFFFF)
+val GlassCardFallbackLight = Color(0xF6FFFFFF)
+val GlassBarSurfaceLight = Color(0xDEFFFFFF)
+val GlassBarFallbackLight = Color(0xFAFFFFFF)
+val GlassSheetSurfaceLight = Color(0xEDFFFFFF)
+val GlassSheetFallbackLight = Color(0xFCFFFFFF)
+val GlassHighlightTopLight = Color(0xCCFFFFFF)
+val GlassHighlightBottomLight = Color(0x100F1F3D)
+val GlassBorderTopLight = Color(0xF2FFFFFF)
+val GlassBorderBottomLight = Color(0x6694A3B8)
+val GlassShadowLight = Color(0x200F1F3D)
+val GlassAmbientOrbPrimaryLight = Color(0x302563EB)
+val GlassAmbientOrbAccentLight = Color(0x280D8A62)
+val GlassAmbientOrbPlatinumLight = Color(0x3694A3B8)
+
+val GlassCardSurfaceDark = Color(0xB8152033)
+val GlassCardFallbackDark = Color(0xF2152033)
+val GlassBarSurfaceDark = Color(0xCC111A2B)
+val GlassBarFallbackDark = Color(0xF7131C2B)
+val GlassSheetSurfaceDark = Color(0xE2141F32)
+val GlassSheetFallbackDark = Color(0xFA141F32)
+val GlassHighlightTopDark = Color(0x2ADCE9FC)
+val GlassHighlightBottomDark = Color(0x0A7AA7E8)
+val GlassBorderTopDark = Color(0x4ADCE9FC)
+val GlassBorderBottomDark = Color(0x227AA7E8)
+val GlassShadowDark = Color(0x5E030712)
+val GlassAmbientOrbPrimaryDark = Color(0x3B2563EB)
+val GlassAmbientOrbAccentDark = Color(0x2C10B981)
+val GlassAmbientOrbPlatinumDark = Color(0x2464748B)
+
 // Backwards-compatible aliases used by existing components/tests
 val EmeraldPrimary = NavyPrimary
 val EmeraldDeep = NavyDeep
 val GoldAccent = EmeraldAccentLight
 val GoldAccentDark = EmeraldAccentDark
-val LightGlassSurface = LightCardSurface
+val LightGlassSurface = GlassCardSurfaceLight
 val LightGlassBorder = LightCardBorder
-val DarkGlassSurface = DarkCardSurface
+val DarkGlassSurface = GlassCardSurfaceDark
 val DarkGlassBorder = DarkCardBorder

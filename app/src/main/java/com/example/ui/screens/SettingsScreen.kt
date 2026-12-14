@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Business
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -34,6 +35,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
@@ -66,6 +68,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.draw.alpha
+import com.example.data.local.AnimationSpeed
+import com.example.data.local.AnimationStyle
 import com.example.data.local.AppSettings
 import com.example.data.local.ThemeMode
 import com.example.ui.components.GlassCard
@@ -83,12 +90,17 @@ import com.example.ui.theme.staggeredReveal
 import com.example.util.CommunicationUtils
 import com.example.util.ValidationUtils
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
     onUpdateBusinessProfile: (String, String, String, String, String, String) -> Unit,
     onUpdateLanguage: (AppLanguage) -> Unit,
     onUpdateThemeMode: (ThemeMode) -> Unit,
+    onSetAnimationsEnabled: (Boolean) -> Unit = {},
+    onUpdateAnimationStyle: (AnimationStyle) -> Unit = {},
+    onUpdateAnimationSpeed: (AnimationSpeed) -> Unit = {},
+    onSetReduceMotionEnabled: (Boolean) -> Unit = {},
     onSetPin: (String) -> Unit,
     onDisablePin: () -> Unit,
     onSetBiometricEnabled: (Boolean) -> Unit,
@@ -373,9 +385,173 @@ fun SettingsScreen(
                 }
             }
 
+            // Appearance -> Animations
+            item {
+                val controlsEnabled = settings.animationsEnabled
+                Column(modifier = Modifier.staggeredReveal(4)) {
+                    SectionHeader(title = "Appearance • Animations")
+                    Spacer(Modifier.height(KhataTokens.SpacingSm))
+                    GlassCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_animations_card")
+                    ) {
+                        // 1. Master Toggle
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Animation,
+                                    contentDescription = "Animations master toggle",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(KhataTokens.IconMd)
+                                )
+                                Spacer(Modifier.width(KhataTokens.ItemSpacing))
+                                Column {
+                                    Text("Animations", style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        if (controlsEnabled) {
+                                            "Liquid motion enabled across transitions and cards"
+                                        } else {
+                                            "All transitions and motion effects disabled app-wide"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(KhataTokens.ItemSpacing))
+                            Switch(
+                                checked = settings.animationsEnabled,
+                                onCheckedChange = { enabled ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSetAnimationsEnabled(enabled)
+                                },
+                                modifier = Modifier.testTag("settings_animations_master_switch")
+                            )
+                        }
+
+                        Spacer(Modifier.height(KhataTokens.SpacingMd))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(Modifier.height(KhataTokens.SpacingMd))
+
+                        // 2. Animation Style
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .alpha(if (controlsEnabled && !settings.reduceMotionEnabled) 1f else 0.52f)
+                        ) {
+                            Text("Transition Style", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (settings.reduceMotionEnabled && controlsEnabled) {
+                                    "Overridden to gentle Fade while Reduce Motion is active"
+                                } else {
+                                    settings.animationStyle.subtitle
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(KhataTokens.SpacingSm))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm),
+                                verticalArrangement = Arrangement.spacedBy(KhataTokens.SpacingXs)
+                            ) {
+                                AnimationStyle.entries.forEach { style ->
+                                    FilterChip(
+                                        selected = settings.animationStyle == style,
+                                        enabled = controlsEnabled && !settings.reduceMotionEnabled,
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onUpdateAnimationStyle(style)
+                                        },
+                                        label = { Text(style.label) },
+                                        modifier = Modifier.testTag("anim_style_${style.name.lowercase()}")
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(KhataTokens.SpacingMd))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(Modifier.height(KhataTokens.SpacingMd))
+
+                        // 3. Animation Speed
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .alpha(if (controlsEnabled) 1f else 0.52f)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Speed,
+                                    contentDescription = "Animation speed",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(KhataTokens.IconMd)
+                                )
+                                Spacer(Modifier.width(KhataTokens.SpacingSm))
+                                Text("Animation Speed", style = MaterialTheme.typography.titleSmall)
+                            }
+                            Spacer(Modifier.height(KhataTokens.SpacingSm))
+                            Row(horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm)) {
+                                AnimationSpeed.entries.forEach { speed ->
+                                    FilterChip(
+                                        selected = settings.animationSpeed == speed,
+                                        enabled = controlsEnabled,
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onUpdateAnimationSpeed(speed)
+                                        },
+                                        label = { Text(speed.label) },
+                                        modifier = Modifier.testTag("anim_speed_${speed.name.lowercase()}")
+                                    )
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(KhataTokens.SpacingMd))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(Modifier.height(KhataTokens.SpacingMd))
+
+                        // 4. Reduce Motion Mode
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .alpha(if (controlsEnabled) 1f else 0.52f),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Reduce Motion", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    "Keeps essential tap & state feedback; turns off scroll reveals, count-ups, shimmer, and parallax",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Spacer(Modifier.width(KhataTokens.ItemSpacing))
+                            Switch(
+                                checked = settings.reduceMotionEnabled,
+                                enabled = controlsEnabled,
+                                onCheckedChange = { enabled ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSetReduceMotionEnabled(enabled)
+                                },
+                                modifier = Modifier.testTag("settings_reduce_motion_switch")
+                            )
+                        }
+                    }
+                }
+            }
+
             // Security & Privacy
             item {
-                Column(modifier = Modifier.staggeredReveal(4)) {
+                Column(modifier = Modifier.staggeredReveal(5)) {
                     SectionHeader(title = "App Security")
                     Spacer(Modifier.height(KhataTokens.SpacingSm))
                     GlassCard(modifier = Modifier.fillMaxWidth()) {

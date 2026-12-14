@@ -79,6 +79,7 @@ import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataNumericTypography
 import com.example.ui.theme.KhataTokens
+import com.example.ui.theme.LocalAnimationPreferences
 import com.example.ui.theme.LocalKhataColors
 import com.example.ui.theme.pressScale
 import com.example.ui.theme.springScrollReveal
@@ -116,6 +117,7 @@ fun DashboardScreen(
 ) {
     val strings = LocalKhataStrings.current
     val khataColors = LocalKhataColors.current
+    val animPrefs = LocalAnimationPreferences.current
     val haptic = LocalHapticFeedback.current
     val bottomBarScrollConnection = LocalBottomBarScrollConnection.current
 
@@ -789,7 +791,7 @@ fun DashboardScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .springScrollReveal()
-                                .animateContentSize(KhataMotion.contentSizeSpring),
+                                .animateContentSize(KhataMotion.contentSizeSpec(animPrefs)),
                             contentPadding = KhataTokens.CardPadding
                         ) {
                             Row(

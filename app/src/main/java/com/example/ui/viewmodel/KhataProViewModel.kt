@@ -738,6 +738,22 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { runCatching { settingsStore.updateThemeMode(mode) } }
     }
 
+    fun setAnimationsEnabled(enabled: Boolean) {
+        viewModelScope.launch { runCatching { settingsStore.setAnimationsEnabled(enabled) } }
+    }
+
+    fun updateAnimationStyle(style: com.example.data.local.AnimationStyle) {
+        viewModelScope.launch { runCatching { settingsStore.updateAnimationStyle(style) } }
+    }
+
+    fun updateAnimationSpeed(speed: com.example.data.local.AnimationSpeed) {
+        viewModelScope.launch { runCatching { settingsStore.updateAnimationSpeed(speed) } }
+    }
+
+    fun setReduceMotionEnabled(enabled: Boolean) {
+        viewModelScope.launch { runCatching { settingsStore.setReduceMotionEnabled(enabled) } }
+    }
+
     fun setPin(newPin: String) {
         ValidationUtils.validatePin(newPin)?.let {
             emitMessage(it)

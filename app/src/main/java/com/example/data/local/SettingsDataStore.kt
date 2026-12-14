@@ -1,6 +1,7 @@
 package com.example.data.local
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -16,6 +17,60 @@ enum class ThemeMode {
     SYSTEM, LIGHT, DARK
 }
 
+enum class AnimationStyle(val label: String, val subtitle: String) {
+    FADE("Fade", "Clean opacity crossfade"),
+    SLIDE("Slide", "Directional spring glide"),
+    GLASS_MORPH("Glass Morph", "Depth scale + translucent morph")
+}
+
+enum class AnimationSpeed(
+    val label: String,
+    val durationMultiplier: Float,
+    val stiffnessMultiplier: Float
+) {
+    SLOW("Slow", 1.55f, 0.52f),
+    NORMAL("Normal", 1.0f, 1.0f),
+    FAST("Fast", 0.58f, 1.75f)
+}
+
+@Immutable
+data class AnimationPreferences(
+    val animationsEnabled: Boolean = true,
+    val style: AnimationStyle = AnimationStyle.SLIDE,
+    val speed: AnimationSpeed = AnimationSpeed.NORMAL,
+    val reduceMotion: Boolean = false
+) {
+    /** True when essential micro-feedback and brief state crossfades are allowed. */
+    val allowEssentialMotion: Boolean get() = animationsEnabled
+
+    /** True when decorative motion (stagger, scroll reveals, count-ups, shimmer, bounce) is allowed. */
+    val allowDecorativeMotion: Boolean get() = animationsEnabled && !reduceMotion
+
+    /** Scales a base duration in milliseconds according to master toggle, reduceMotion, and speed. */
+    fun duration(baseMs: Int, essential: Boolean = true): Int {
+        if (!animationsEnabled) return 0
+        if (reduceMotion) {
+            return if (essential) {
+                (baseMs * 0.45f * speed.durationMultiplier).toInt().coerceIn(50, 140)
+            } else {
+                0
+            }
+        }
+        return (baseMs * speed.durationMultiplier).toInt().coerceAtLeast(16)
+    }
+
+    /** Scales spring stiffness according to speed. */
+    fun stiffness(baseStiffness: Float): Float =
+        (baseStiffness * speed.stiffnessMultiplier).coerceIn(80f, 2000f)
+
+    /** Adjusts damping ratio so Fast / Reduce Motion never over-oscillates. */
+    fun damping(baseDamping: Float): Float = when {
+        reduceMotion -> baseDamping.coerceAtLeast(0.95f)
+        speed == AnimationSpeed.FAST -> (baseDamping + 0.08f).coerceAtMost(0.95f)
+        else -> baseDamping
+    }
+}
+
 data class AppSettings(
     val businessName: String = "My Business",
     val ownerName: String = "",
@@ -26,6 +81,10 @@ data class AppSettings(
     val customQrImagePath: String = "",
     val language: AppLanguage = AppLanguage.ENGLISH,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val animationsEnabled: Boolean = true,
+    val animationStyle: AnimationStyle = AnimationStyle.SLIDE,
+    val animationSpeed: AnimationSpeed = AnimationSpeed.NORMAL,
+    val reduceMotionEnabled: Boolean = false,
     val pinHash: String = "",
     val pinSalt: String = "",
     val biometricEnabled: Boolean = false,
@@ -37,6 +96,13 @@ data class AppSettings(
     val customReceiptTemplate: String = ""
 ) {
     val isPinEnabled: Boolean get() = pinHash.isNotBlank() && pinSalt.isNotBlank()
+    val animationPreferences: AnimationPreferences
+        get() = AnimationPreferences(
+            animationsEnabled = animationsEnabled,
+            style = animationStyle,
+            speed = animationSpeed,
+            reduceMotion = reduceMotionEnabled
+        )
 }
 
 private val Context.khataProDataStore: DataStore<Preferences> by preferencesDataStore(
@@ -55,6 +121,10 @@ class SettingsDataStore(private val context: Context) {
         val CUSTOM_QR_IMAGE_PATH = stringPreferencesKey("custom_qr_image_path")
         val LANGUAGE = stringPreferencesKey("language")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val ANIMATIONS_ENABLED = booleanPreferencesKey("animations_enabled")
+        val ANIMATION_STYLE = stringPreferencesKey("animation_style")
+        val ANIMATION_SPEED = stringPreferencesKey("animation_speed")
+        val REDUCE_MOTION_ENABLED = booleanPreferencesKey("reduce_motion_enabled")
         val PIN_HASH = stringPreferencesKey("pin_hash")
         val PIN_SALT = stringPreferencesKey("pin_salt")
         val BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
@@ -81,6 +151,14 @@ class SettingsDataStore(private val context: Context) {
             themeMode = prefs[Keys.THEME_MODE]?.let {
                 runCatching { ThemeMode.valueOf(it) }.getOrNull()
             } ?: ThemeMode.SYSTEM,
+            animationsEnabled = prefs[Keys.ANIMATIONS_ENABLED] ?: true,
+            animationStyle = prefs[Keys.ANIMATION_STYLE]?.let {
+                runCatching { AnimationStyle.valueOf(it) }.getOrNull()
+            } ?: AnimationStyle.SLIDE,
+            animationSpeed = prefs[Keys.ANIMATION_SPEED]?.let {
+                runCatching { AnimationSpeed.valueOf(it) }.getOrNull()
+            } ?: AnimationSpeed.NORMAL,
+            reduceMotionEnabled = prefs[Keys.REDUCE_MOTION_ENABLED] ?: false,
             pinHash = prefs[Keys.PIN_HASH] ?: "",
             pinSalt = prefs[Keys.PIN_SALT] ?: "",
             biometricEnabled = prefs[Keys.BIOMETRIC_ENABLED] ?: false,
@@ -142,6 +220,22 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun updateThemeMode(themeMode: ThemeMode) {
         context.khataProDataStore.edit { it[Keys.THEME_MODE] = themeMode.name }
+    }
+
+    suspend fun setAnimationsEnabled(enabled: Boolean) {
+        context.khataProDataStore.edit { it[Keys.ANIMATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun updateAnimationStyle(style: AnimationStyle) {
+        context.khataProDataStore.edit { it[Keys.ANIMATION_STYLE] = style.name }
+    }
+
+    suspend fun updateAnimationSpeed(speed: AnimationSpeed) {
+        context.khataProDataStore.edit { it[Keys.ANIMATION_SPEED] = speed.name }
+    }
+
+    suspend fun setReduceMotionEnabled(enabled: Boolean) {
+        context.khataProDataStore.edit { it[Keys.REDUCE_MOTION_ENABLED] = enabled }
     }
 
     suspend fun setPinHash(hash: String, salt: String) {

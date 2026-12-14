@@ -480,7 +480,7 @@ fun AdvancedSettingsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .springScrollReveal()
-                            .animateItem(placementSpec = KhataMotion.listPlacementSpring)
+                            .animateItem(placementSpec = KhataMotion.listPlacementSpec(com.example.ui.theme.LocalAnimationPreferences.current))
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

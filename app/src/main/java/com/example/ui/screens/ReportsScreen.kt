@@ -109,6 +109,7 @@ fun ReportsScreen(
     val haptic = LocalHapticFeedback.current
     val strings = LocalKhataStrings.current
     val khataColors = LocalKhataColors.current
+    val animPrefs = com.example.ui.theme.LocalAnimationPreferences.current
     val bottomBarScrollConnection = LocalBottomBarScrollConnection.current
 
     var period by remember { mutableStateOf(ReportPeriod.MONTHLY) }
@@ -461,7 +462,11 @@ fun ReportsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .springScrollReveal()
-                            .animateItem(placementSpec = KhataMotion.listPlacementSpring),
+                            .animateItem(
+                                fadeInSpec = KhataMotion.listFadeInSpec(animPrefs),
+                                fadeOutSpec = KhataMotion.listFadeOutSpec(animPrefs),
+                                placementSpec = KhataMotion.listPlacementSpec(animPrefs)
+                            ),
                         cornerRadius = KhataTokens.CardRadius,
                         onClick = { onOpenParty(p.party.id) }
                     ) {
@@ -505,7 +510,11 @@ fun ReportsScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .springScrollReveal()
-                            .animateItem(placementSpec = KhataMotion.listPlacementSpring),
+                            .animateItem(
+                                fadeInSpec = KhataMotion.listFadeInSpec(animPrefs),
+                                fadeOutSpec = KhataMotion.listFadeOutSpec(animPrefs),
+                                placementSpec = KhataMotion.listPlacementSpec(animPrefs)
+                            ),
                         cornerRadius = KhataTokens.CardRadius,
                         onClick = { onOpenParty(txn.partyId) }
                     ) {

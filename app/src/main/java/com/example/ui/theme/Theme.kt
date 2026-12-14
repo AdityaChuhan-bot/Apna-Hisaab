@@ -1,6 +1,7 @@
 package com.example.ui.theme
 
 import android.app.Activity
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -16,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.example.data.local.AnimationPreferences
 import com.example.data.local.ThemeMode
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.LocalKhataStrings
@@ -51,10 +53,10 @@ object KhataTokens {
     val BottomListSpacer = 88.dp
 
     // Radii
-    val CardRadius = 14.dp
-    val HeroRadius = 18.dp
-    val SheetTopRadius = 24.dp
-    val ControlRadius = 10.dp
+    val CardRadius = 16.dp
+    val HeroRadius = 20.dp
+    val SheetTopRadius = 26.dp
+    val ControlRadius = 12.dp
     val BadgeRadius = 6.dp
     val IconTileRadius = 10.dp
     val PillRadius = 999.dp
@@ -63,6 +65,8 @@ object KhataTokens {
     val CardBorderWidth = 1.dp
     val DividerThickness = 1.dp
     val HeroElevation = 10.dp
+    val GlassCardElevationLight = 3.dp
+    val GlassCardElevationDark = 5.dp
 
     // Component sizing & accessibility
     val ButtonHeight = 48.dp
@@ -76,6 +80,10 @@ object KhataTokens {
     val IconLg = 24.dp
 }
 
+/** True on Android 12+ (API 31+) where RenderEffect GPU blur is natively supported. */
+val SupportsLiquidBlur: Boolean
+    get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+
 @Immutable
 data class KhataSemanticColors(
     val receivable: Color,
@@ -85,7 +93,20 @@ data class KhataSemanticColors(
     val warning: Color,
     val warningContainer: Color,
     val glassSurface: Color,
+    val glassSurfaceFallback: Color,
     val glassBorder: Color,
+    val glassBorderTop: Color,
+    val glassBorderBottom: Color,
+    val glassHighlightTop: Color,
+    val glassHighlightBottom: Color,
+    val glassBarSurface: Color,
+    val glassBarFallback: Color,
+    val glassSheetSurface: Color,
+    val glassSheetFallback: Color,
+    val glassShadow: Color,
+    val glassAmbientOrbPrimary: Color,
+    val glassAmbientOrbAccent: Color,
+    val glassAmbientOrbPlatinum: Color,
     val heroStart: Color,
     val heroEnd: Color,
     val goldAccent: Color,
@@ -104,7 +125,17 @@ data class KhataSemanticColors(
     val shimmerHighlight: Color,
     val qrBackground: Color,
     val isDark: Boolean
-)
+) {
+    /** Translucent glass fill on API 31+; crisp higher-opacity fallback below API 31. */
+    val effectiveGlassCardSurface: Color
+        get() = if (SupportsLiquidBlur) glassSurface else glassSurfaceFallback
+
+    val effectiveGlassBarSurface: Color
+        get() = if (SupportsLiquidBlur) glassBarSurface else glassBarFallback
+
+    val effectiveGlassSheetSurface: Color
+        get() = if (SupportsLiquidBlur) glassSheetSurface else glassSheetFallback
+}
 
 val LocalKhataColors = staticCompositionLocalOf {
     KhataSemanticColors(
@@ -114,8 +145,21 @@ val LocalKhataColors = staticCompositionLocalOf {
         payableContainer = PayableRedContainerLight,
         warning = WarningAmberLight,
         warningContainer = WarningAmberContainerLight,
-        glassSurface = LightCardSurface,
+        glassSurface = GlassCardSurfaceLight,
+        glassSurfaceFallback = GlassCardFallbackLight,
         glassBorder = LightCardBorder,
+        glassBorderTop = GlassBorderTopLight,
+        glassBorderBottom = GlassBorderBottomLight,
+        glassHighlightTop = GlassHighlightTopLight,
+        glassHighlightBottom = GlassHighlightBottomLight,
+        glassBarSurface = GlassBarSurfaceLight,
+        glassBarFallback = GlassBarFallbackLight,
+        glassSheetSurface = GlassSheetSurfaceLight,
+        glassSheetFallback = GlassSheetFallbackLight,
+        glassShadow = GlassShadowLight,
+        glassAmbientOrbPrimary = GlassAmbientOrbPrimaryLight,
+        glassAmbientOrbAccent = GlassAmbientOrbAccentLight,
+        glassAmbientOrbPlatinum = GlassAmbientOrbPlatinumLight,
         heroStart = NavyDeep,
         heroEnd = NavyElevated,
         goldAccent = EmeraldAccentLight,
@@ -213,6 +257,7 @@ private val KhataShapes = Shapes(
 fun KhataProTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
     language: AppLanguage = AppLanguage.ENGLISH,
+    animationPreferences: AnimationPreferences = AnimationPreferences(),
     content: @Composable () -> Unit
 ) {
     val isDark = when (themeMode) {
@@ -241,8 +286,21 @@ fun KhataProTheme(
             payableContainer = PayableRedContainerDark,
             warning = WarningAmberDark,
             warningContainer = WarningAmberContainerDark,
-            glassSurface = DarkCardSurface,
+            glassSurface = GlassCardSurfaceDark,
+            glassSurfaceFallback = GlassCardFallbackDark,
             glassBorder = DarkCardBorder,
+            glassBorderTop = GlassBorderTopDark,
+            glassBorderBottom = GlassBorderBottomDark,
+            glassHighlightTop = GlassHighlightTopDark,
+            glassHighlightBottom = GlassHighlightBottomDark,
+            glassBarSurface = GlassBarSurfaceDark,
+            glassBarFallback = GlassBarFallbackDark,
+            glassSheetSurface = GlassSheetSurfaceDark,
+            glassSheetFallback = GlassSheetFallbackDark,
+            glassShadow = GlassShadowDark,
+            glassAmbientOrbPrimary = GlassAmbientOrbPrimaryDark,
+            glassAmbientOrbAccent = GlassAmbientOrbAccentDark,
+            glassAmbientOrbPlatinum = GlassAmbientOrbPlatinumDark,
             heroStart = DarkHeroStart,
             heroEnd = DarkHeroEnd,
             goldAccent = EmeraldAccentDark,
@@ -270,8 +328,21 @@ fun KhataProTheme(
             payableContainer = PayableRedContainerLight,
             warning = WarningAmberLight,
             warningContainer = WarningAmberContainerLight,
-            glassSurface = LightCardSurface,
+            glassSurface = GlassCardSurfaceLight,
+            glassSurfaceFallback = GlassCardFallbackLight,
             glassBorder = LightCardBorder,
+            glassBorderTop = GlassBorderTopLight,
+            glassBorderBottom = GlassBorderBottomLight,
+            glassHighlightTop = GlassHighlightTopLight,
+            glassHighlightBottom = GlassHighlightBottomLight,
+            glassBarSurface = GlassBarSurfaceLight,
+            glassBarFallback = GlassBarFallbackLight,
+            glassSheetSurface = GlassSheetSurfaceLight,
+            glassSheetFallback = GlassSheetFallbackLight,
+            glassShadow = GlassShadowLight,
+            glassAmbientOrbPrimary = GlassAmbientOrbPrimaryLight,
+            glassAmbientOrbAccent = GlassAmbientOrbAccentLight,
+            glassAmbientOrbPlatinum = GlassAmbientOrbPlatinumLight,
             heroStart = NavyDeep,
             heroEnd = NavyElevated,
             goldAccent = EmeraldAccentLight,
@@ -295,7 +366,8 @@ fun KhataProTheme(
 
     CompositionLocalProvider(
         LocalKhataColors provides semanticColors,
-        LocalKhataStrings provides stringsFor(language)
+        LocalKhataStrings provides stringsFor(language),
+        LocalAnimationPreferences provides animationPreferences
     ) {
         MaterialTheme(
             colorScheme = if (isDark) NavyPlatinumDarkColors else NavyPlatinumLightColors,

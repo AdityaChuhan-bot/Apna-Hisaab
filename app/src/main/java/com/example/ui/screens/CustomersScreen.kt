@@ -81,6 +81,7 @@ import com.example.ui.components.SummaryMetricStrip
 import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataTokens
+import com.example.ui.theme.LocalAnimationPreferences
 import com.example.ui.theme.LocalKhataColors
 import com.example.ui.theme.pressScale
 import com.example.ui.theme.springScaleEntrance
@@ -111,6 +112,7 @@ fun CustomersScreen(
 ) {
     val strings = LocalKhataStrings.current
     val khataColors = LocalKhataColors.current
+    val animPrefs = LocalAnimationPreferences.current
     val haptic = LocalHapticFeedback.current
     val bottomBarScrollConnection = LocalBottomBarScrollConnection.current
 
@@ -317,10 +319,7 @@ fun CustomersScreen(
         ) {
             AnimatedContent(
                 targetState = filteredList.isEmpty(),
-                transitionSpec = {
-                    fadeIn(tween(220, easing = KhataMotion.EmphasizedDecelerate)) togetherWith
-                        fadeOut(tween(140, easing = KhataMotion.StandardEasing))
-                },
+                transitionSpec = { KhataMotion.contentTransform(animPrefs) },
                 label = "partyListEmptyState"
             ) { isEmpty ->
                 if (isEmpty) {
@@ -370,9 +369,9 @@ fun CustomersScreen(
                                     .staggeredReveal(index.coerceAtMost(6))
                                     .springScrollReveal()
                                     .animateItem(
-                                        fadeInSpec = tween(220, easing = KhataMotion.EmphasizedDecelerate),
-                                        fadeOutSpec = tween(150),
-                                        placementSpec = KhataMotion.listPlacementSpring
+                                        fadeInSpec = KhataMotion.listFadeInSpec(animPrefs),
+                                        fadeOutSpec = KhataMotion.listFadeOutSpec(animPrefs),
+                                        placementSpec = KhataMotion.listPlacementSpec(animPrefs)
                                     )
                                     .testTag("party_row_${item.party.id}"),
                                 cornerRadius = KhataTokens.CardRadius,

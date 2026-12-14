@@ -84,6 +84,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -163,6 +164,7 @@ fun PartyDetailScreen(
     val haptic = LocalHapticFeedback.current
     val strings = LocalKhataStrings.current
     val khataColors = LocalKhataColors.current
+    val animPrefs = com.example.ui.theme.LocalAnimationPreferences.current
 
     val summary by viewModel.observePartySummary(partyId).collectAsStateWithLifecycle(initialValue = null)
     val ledgerEntries by viewModel.observePartyLedger(partyId).collectAsStateWithLifecycle(initialValue = emptyList())
@@ -223,13 +225,14 @@ fun PartyDetailScreen(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             Column {
                 TopAppBar(
                     windowInsets = WindowInsets(0, 0, 0, 0),
                     colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
+                        containerColor = khataColors.effectiveGlassBarSurface,
                         titleContentColor = MaterialTheme.colorScheme.onSurface
                     ),
                     navigationIcon = {
@@ -373,7 +376,7 @@ fun PartyDetailScreen(
         bottomBar = {
             if (party != null) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
+                    color = khataColors.effectiveGlassBarSurface,
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp
                 ) {
@@ -461,7 +464,7 @@ fun PartyDetailScreen(
                         )
                     )
                     .padding(horizontal = KhataTokens.ScreenPadding, vertical = KhataTokens.SpaceMd)
-                    .animateContentSize(animationSpec = KhataMotion.contentSizeSpring)
+                    .animateContentSize(animationSpec = KhataMotion.contentSizeSpec(animPrefs))
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(KhataTokens.SpaceSm)) {
                     Row(
@@ -688,8 +691,8 @@ fun PartyDetailScreen(
 
                     AnimatedVisibility(
                         visible = showToolsBar,
-                        enter = expandVertically(animationSpec = KhataMotion.emphasizedTween(280)) + fadeIn(tween(200)),
-                        exit = shrinkVertically(animationSpec = tween(220)) + fadeOut(tween(150))
+                        enter = KhataMotion.expandFadeEnter(animPrefs),
+                        exit = KhataMotion.shrinkFadeExit(animPrefs)
                     ) {
                         Column(
                             modifier = Modifier
@@ -774,13 +777,7 @@ fun PartyDetailScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(
-                        if (khataColors.isDark) {
-                            MaterialTheme.colorScheme.background
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
-                        }
-                    )
+                    .background(Color.Transparent)
             ) {
                 if (chatItems.isEmpty()) {
                     Box(
@@ -842,7 +839,11 @@ fun PartyDetailScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(vertical = 4.dp)
-                                            .animateItem(placementSpec = KhataMotion.listPlacementSpring),
+                                            .animateItem(
+                                                fadeInSpec = KhataMotion.listFadeInSpec(animPrefs),
+                                                fadeOutSpec = KhataMotion.listFadeOutSpec(animPrefs),
+                                                placementSpec = KhataMotion.listPlacementSpec(animPrefs)
+                                            ),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Surface(
@@ -908,9 +909,9 @@ fun PartyDetailScreen(
                                             .fillMaxWidth()
                                             .springScrollReveal(slideOffset = 14.dp, initialScale = 0.95f)
                                             .animateItem(
-                                                fadeInSpec = tween(220, easing = KhataMotion.EmphasizedDecelerate),
-                                                fadeOutSpec = tween(150),
-                                                placementSpec = KhataMotion.listPlacementSpring
+                                                fadeInSpec = KhataMotion.listFadeInSpec(animPrefs),
+                                                fadeOutSpec = KhataMotion.listFadeOutSpec(animPrefs),
+                                                placementSpec = KhataMotion.listPlacementSpec(animPrefs)
                                             ),
                                         horizontalArrangement = if (isGave) Arrangement.End else Arrangement.Start
                                     ) {

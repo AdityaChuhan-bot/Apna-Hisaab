@@ -186,7 +186,7 @@ fun InventoryScreen(
                                         .fillMaxWidth()
                                         .staggeredReveal(index.coerceAtMost(8))
                                         .springScrollReveal()
-                                        .animateItem(placementSpec = KhataMotion.listPlacementSpring),
+                                        .animateItem(placementSpec = KhataMotion.listPlacementSpec(com.example.ui.theme.LocalAnimationPreferences.current)),
                                     cornerRadius = KhataTokens.CardRadius,
                                     onClick = { editingProduct = p; showProductDialog = true }
                                 ) {
@@ -276,7 +276,7 @@ fun InventoryScreen(
                                         .fillMaxWidth()
                                         .staggeredReveal(index.coerceAtMost(8))
                                         .springScrollReveal()
-                                        .animateItem(placementSpec = KhataMotion.listPlacementSpring),
+                                        .animateItem(placementSpec = KhataMotion.listPlacementSpec(com.example.ui.theme.LocalAnimationPreferences.current)),
                                     cornerRadius = KhataTokens.CardRadius
                                 ) {
                                     Row(

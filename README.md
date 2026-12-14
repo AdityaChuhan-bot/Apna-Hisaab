@@ -1,108 +1,119 @@
-# KhataPro — Ad-Free Offline Digital Bahi Khata for Android
+# KhataPro — Offline-First Digital Business Ledger
 
-**KhataPro** is a native, 100% offline-first, completely ad-free Indian business ledger (Digital Bahi Khata) built with **Kotlin**, **Jetpack Compose**, **Material 3**, and **Room**. It is designed as a full-featured, independent replacement for OKCredit with zero ads, zero forced subscriptions, zero cloud lock-in, and direct migration support for OKCredit backup exports—including multi-page **Customer & Supplier Account Statement PDFs**.
+**KhataPro** is a native Android digital Khata (business ledger) application built with **Kotlin**, **Jetpack Compose**, **Material 3**, **Room**, and **Preferences DataStore**. It is designed for shopkeepers, wholesalers, freelancers, and small businesses who want fast, private, 100% offline-first accounting with zero ads, zero tracking, and commercial fintech polish.
 
 ---
 
 ## Key Features
 
-### 1. Customer & Supplier Ledger
-- **Exact Integer-Paise Math**: Every balance, credit (`You Gave`), payment (`You Got`), tax line, and cashbook total is stored and computed in integer paise (`Long`)—never floating-point—formatted with Indian numbering (`₹1,25,000.00`).
-- **Running Balance & History**: Chronological transaction timeline per party with real-time running balances, soft-delete/restore, full edit audit trail, bill numbers, payment method tags (`Cash`, `UPI`, `Bank`, `Cheque`, `Card`), and collection due date reminders.
-- **Built-in Ledger Calculator**: Inline `+`, `−`, `×`, `÷` keypad inside the transaction entry dialog so shopkeepers can total multiple items before saving an entry.
-- **Zero-Permission Phone Contacts**: Pick customer or supplier name and mobile number directly from the device's contacts using Android's system contact picker—without requesting `READ_CONTACTS`.
-- **1-Tap Customer Actions**: Direct dialer launch (`ACTION_DIAL`), instant SMS composer on payment save, WhatsApp / Sharesheet payment reminders, and shareable high-resolution **Balance Card PNGs**.
+### Visual Design & Motion
+- **Liquid Glass UI on Material 3 (Navy Platinum)**: Translucent frosted cards, bars, sticky headers, and bottom sheets layered over a static ambient backdrop with soft specular top-left highlights, refractive gradient borders, and depth shadows in both **Light** and **Dark** modes.
+  - Uses one-pass static `RenderEffect` (`BlurEffect`) on **Android 12+ (API 31+)** with zero continuous idle shaders.
+  - Automatically falls back to crisp higher-opacity glass surfaces on **Android 7.0–11 (API 24–30)**.
+- **Appearance → Animations Customization** (persisted via DataStore):
+  - **Master Toggle (On/Off)**: Instantly disables every animation app-wide (navigation transitions, count-up rolls, shimmer skeletons, sparkline draw, press scale, scroll reveals, launch splash, bottom bar slide).
+  - **Transition Style**: Choose between **Fade**, **Slide**, and **Glass Morph**.
+  - **Animation Speed**: **Slow (1.55×)**, **Normal (1.0×)**, or **Fast (0.58×)** applied consistently to durations and spring stiffness.
+  - **Reduce Motion Mode**: Keeps essential tap and brief crossfade feedback while disabling decorative scroll reveals, parallax, count-ups, shimmer, and tab bounce.
+- **Adaptive Layouts**: Scroll-hiding bottom `NavigationBar` on phones, `NavigationRail` on tablets/foldables (`>= 600dp`), and high-refresh-rate display unlock (90Hz/120Hz/144Hz).
 
-### 2. OKCredit Backup & Multi-PDF Migration Engine
-- **Multi-File Selection**: Import both your **OKCredit Customer Account Statement PDF** and **OKCredit Supplier Account Statement PDF** together in a single batch via Android's Storage Access Framework (SAF).
-- **Position-Aware PDF Parsing**:
-  - Uses PDFBox text-coordinate geometry (`X`/`Y`) to distinguish right-aligned `Payment` vs `Credit` columns accurately.
-  - Handles OKCredit's multi-line table layout: attaches line-2 10-digit mobile numbers to each customer/supplier without leaking the business header's phone number, and merges wrapped multi-line notes cleanly.
-  - Correctly distinguishes **Customer** vs **Supplier** accounting signs (`Credit` = receivable for customers, payable for suppliers; `Payment` = received from customers, paid to suppliers).
-  - Extracts `Bill Number: BILL-XX` references and detects UPI/Cash/Bank payment methods from notes.
-  - Automatically cross-checks extracted counts and rupee sums against the PDF header's `Payment (N)` / `Credit (N)` totals (`PDF Totals Verified`).
-  - Supports password-protected PDFs with an inline passphrase prompt.
-- **Additional Formats**: Also inspects and imports **ZIP archives**, **JSON**, **CSV**, and **SQLite** database backups—flagging unmapped columns transparently and never fabricating records from unreadable or encrypted proprietary blobs.
-- **Safe Transactional Import**: Preview detected parties, transactions, warnings, and 1-to-1 duplicates before importing; supports `Skip Duplicates`, `Merge Existing`, and `Keep Both` policies with full database rollback on error and post-import balance delta verification.
+### Core Ledger & Accounting
+- **Dashboard**: Deep Navy Liquid Glass net balance hero card with 7-day net cashflow Bezier sparkline, receivable/payable KPI strip, quick actions, and recent activity.
+- **Customers & Suppliers**: Separate tabs with real-time search, sort, archive/restore, contact picker import, profile photos, and opening balances.
+- **WhatsApp-Style Party Ledger**: Chronological day-grouped chat bubbles (`You Gave ₹` / `You Got ₹`) with inline attachments, edit/delete with Undo snackbar, and **one-tap Mark Account Settled (₹0)**.
+- **Add / Edit Transaction Sheet**: Liquid Glass modal bottom sheet with built-in arithmetic calculator (`12*35+80`), payment methods (Cash, UPI, Bank Transfer, Cheque, Card, Other), quick notes, due dates, bill photo attachment (zero-permission Photo Picker), and duplicate-entry guard.
+- **Transactions & Audit Trail**: Full-ledger search across party, phone, note, amount, and UTR/reference number, sticky date headers, and an immutable local audit trail.
+- **Daily Cashbook**: Track daily Cash In / Cash Out with running balance, categories, and edit/delete with Undo.
 
-### 3. Daily Cashbook
-- Track standalone daily **Cash In** and **Cash Out** alongside ledger payments, with live today totals and cumulative **Cash in Hand** balance.
-
-### 4. UPI Payments & Custom Business QR
-- **Custom Business QR Upload**: Upload your own BharatPe / PhonePe / Paytm / GPay / Bank merchant QR image via Android's zero-permission Photo Picker; KhataPro automatically decodes your **UPI ID (`pa`)** and merchant name via ZXing.
-- **Dynamic Payment QR & UPI Deep Links**: Generate scannable UPI payment QRs pre-filled with a customer's exact pending due and share them over WhatsApp or any messaging app.
-
-### 5. Billing, Inventory & Reports
-- **GST & Non-GST Invoices**: Create multi-item bills with automatic CGST/SGST calculation, optional ledger posting, and instant stock deduction.
-- **Inventory Management**: Track products, units, prices, GST slabs, and low-stock alerts.
-- **PDF Statements & Digital Business Card**: Generate printable customer/supplier PDF statements, business summary reports, and shareable **Digital Business Card PNGs** with your shop details and UPI ID.
-
-### 6. Backup, Security & Localization
-- **Encrypted Local Backups**: Export and verify SHA-256 checksummed backups with optional **AES-256-GCM** passphrase encryption via SAF.
-- **App Lock**: Protect your ledger with a 4-digit PIN and Android **BiometricPrompt** (fingerprint/face).
-- **Languages & Themes**: Switch anytime between **English**, **हिन्दी (Hindi)**, and **Hinglish**, with Material 3 Light and Dark themes.
-
----
-
-## Privacy & Minimal Permissions
-
-KhataPro operates **100% offline** with no analytics, no ad SDKs, and no remote servers.
-
-| Capability | Android Integration Used | Runtime Permission Needed? |
-|---|---|---|
-| Contacts Picker | `ActivityResultContracts.PickContact` + `CommonDataKinds.Phone` | **None** |
-| Business QR / Photo Upload | Android Photo Picker (`PickVisualMedia`) | **None** |
-| Backup & PDF Import/Export | Storage Access Framework (`OpenDocument` / `OpenMultipleDocuments` / `CreateDocument`) | **None** |
-| Instant SMS Receipt / Reminder | `Intent.ACTION_SENDTO` (`smsto:`) | **None** |
-| 1-Tap Call | `Intent.ACTION_DIAL` (`tel:`) | **None** |
-| WhatsApp / PDF / Card Sharing | `FileProvider` + Android Sharesheet | **None** |
-| App Lock | `androidx.biometric:biometric` (`USE_BIOMETRIC`) | Normal install-time permission only |
+### Business Tools, Imports & Security
+- **OKCredit & Backup Import Wizard**: Forensic multi-file import supporting OKCredit PDF statements, CSV ledgers, and JSON backups with preview, duplicate policy selection, and atomic Room import.
+- **Reports & Statements**: Filter by period or custom date range, generate formatted **PDF party statements & business reports**, print directly, or export **CSV**.
+- **Payment Receipts & Reminders**: Configurable **Auto Direct SMS** (`SEND_SMS` runtime permission) and **Auto WhatsApp** payment receipts in Settings, plus bulk due reminders and shareable Balance Due PNG cards.
+- **UPI QR, GST Billing, Inventory & Business Card**: Generate/upload merchant UPI QR codes, create itemized GST invoices (with PDF export), track product stock & low-stock alerts, and share a digital business card.
+- **Security & Encrypted Backups**: Optional **4–6 digit salted PIN** with lockout + **BiometricPrompt** unlock, and **AES-256-GCM** encrypted local/SAF backup & restore.
+- **Localization**: Switch between **English**, **हिन्दी (Hindi)**, and **Hinglish** in Settings.
 
 ---
 
 ## Tech Stack & Architecture
 
-- **Architecture**: MVVM + Repository pattern with reactive `StateFlow` / `Flow` streams and strict separation of UI, business logic, and persistence.
-- **UI**: Jetpack Compose + Material 3 (Edge-to-edge, adaptive layouts, custom Emerald/Amber/Coral ledger color system).
-- **Database**: Room SQLite (`KhataProDatabase` v2 with non-destructive `MIGRATION_1_2`) + Jetpack DataStore for business profile and preferences.
-- **PDF & QR**: `com.tom-roush:pdfbox-android` (position-aware PDF parsing & text extraction), Android `PdfDocument` (statement generation), `com.google.zxing:core` (QR encoding & decoding).
-- **Security**: `javax.crypto` AES-256-GCM + PBKDF2WithHmacSHA256 for encrypted backups, `androidx.biometric` for biometric lock.
-- **Testing**: JUnit 4 + Robolectric (`@Config(sdk = [34])`) covering integer-paise math, Room ledger calculations, AES-256-GCM backup roundtrips, ZIP/CSV/PDF imports, QR auto-UPI decoding, and real OKCredit statement verification.
+- **Language**: Kotlin
+- **UI**: Jetpack Compose + Material 3 (`Navigation Compose`, `WindowSizeClass`-ready adaptive shell)
+- **Architecture**: MVVM + Repository Pattern (`StateFlow` / `collectAsStateWithLifecycle`)
+- **Persistence**:
+  - **Room (SQLite)** — Parties, Transactions (exact integer `paise`), Cashbook, Invoices, Inventory, Audit Logs, Communication Logs
+  - **Preferences DataStore** — Business profile, theme mode, language, `AnimationPreferences`, PIN hash/salt, messaging & backup preferences
+- **Other Libraries**: AndroidX Biometric, Coil, ZXing (UPI QR encode/decode), PDFBox-Android (OKCredit PDF parsing), Robolectric + JUnit4 (JVM tests)
 
 ---
 
-## Project Structure
+## Permissions
 
-```text
-app/src/main/java/com/example/
-├── KhataProApp.kt                  # Application initialization & PDFBox loader
-├── MainActivity.kt                 # Edge-to-edge Compose host & BiometricPrompt
-├── data/
-│   ├── backup/                     # BackupRestoreEngine (SHA-256 + AES-256-GCM)
-│   ├── importengine/               # OkCreditImportEngine & OkCreditPdfParser
-│   ├── local/                      # Room database, DAOs, entities & DataStore
-│   ├── pdf/                        # PDF statement & invoice generator
-│   └── repository/                 # LedgerRepository & reactive summary models
-├── ui/
-│   ├── components/                 # Calculator, cards, dialogs & reusable M3 UI
-│   ├── i18n/                       # English, Hindi & Hinglish string bundles
-│   ├── screens/                    # Dashboard, Party Detail, Cashbook, Import, Bills, Settings
-│   ├── theme/                      # Material 3 Color, Typography & Theme tokens
-│   └── viewmodel/                  # KhataProViewModel & UI state flows
-└── util/                           # MoneyUtils (exact paise), DateUtils, UpiAndQrUtils,
-                                    # BusinessCardGenerator, AndroidIntents
-```
+| Permission | Type | Purpose |
+| :--- | :--- | :--- |
+| `USE_BIOMETRIC` | Install-time | Optional fingerprint / face unlock when App Lock PIN is enabled |
+| `SEND_SMS` | Runtime (optional) | Only requested when the user enables **Auto Direct SMS on Payment** or sends a direct SMS reminder |
+| Photo Picker / SAF | Zero-permission | Bill attachments, custom QR upload, PDF/CSV/backup import & export require no broad storage permissions |
 
 ---
 
-## Building & Running Tests
+## Setup & Build
 
-> Requires JDK 17+ and Android SDK (compileSdk 36, minSdk 24).
+### Prerequisites
+- Android Studio Ladybug / Meerkat+ (JDK 17)
+- Android SDK `compileSdk = 36`, `minSdk = 24`
+
+### Build & Test Commands
 
 ```bash
-# Build debug APK
-gradle assembleDebug
+# Assemble debug APK
+./gradlew :app:assembleDebug
 
-# Run all unit & Robolectric integration tests
-gradle :app:testDebugUnitTest
+# Run unit & Robolectric tests
+./gradlew :app:testDebugUnitTest
+
+# Install on a connected emulator or device
+./gradlew :app:installDebug
 ```
+
+---
+
+## Screenshots (sample data for illustration)
+
+> **Note:** All screenshots below use placeholder/dummy shop data only (e.g., *"Ramesh Kirana Store"*, *"Priya Traders"*, *"Anil Hardware"*, and round-number test balances) — never real customer or financial records. Capture and commit the PNG files under `docs/screenshots/` using the steps below.
+
+| Home (Light — Liquid Glass) | Home (Dark — Liquid Glass) | Customers |
+| :---: | :---: | :---: |
+| ![Home Light](docs/screenshots/home_light.png) | ![Home Dark](docs/screenshots/home_dark.png) | ![Customers](docs/screenshots/customers_glass.png) |
+
+| Transactions | Reports | Appearance → Animations | Add Transaction Sheet |
+| :---: | :---: | :---: | :---: |
+| ![Transactions](docs/screenshots/transactions_glass.png) | ![Reports](docs/screenshots/reports_glass.png) | ![Settings Animations](docs/screenshots/settings_animations.png) | ![Add Transaction](docs/screenshots/add_transaction_sheet.png) |
+
+### How to Capture Screenshots Locally
+
+#### Option 1 — Android Emulator + `adb` (Recommended for API 31+ Liquid Glass Blur)
+1. Boot an **API 33+ emulator** (e.g., Pixel 7, Android 13/14/15) so `RenderEffect` blur is active, then install the debug build:
+   ```bash
+   ./gradlew :app:installDebug
+   mkdir -p docs/screenshots
+   ```
+2. Seed dummy illustrative entries in the debug build (use fictional parties only):
+   - **Customers**: `Ramesh Kirana Store` (`You Gave ₹12,500`, `You Got ₹4,000`), `Meera Textiles` (`You Gave ₹8,000`, `You Got ₹8,000` — Settled)
+   - **Suppliers**: `Priya Traders` (`Credit / Bill ₹15,000`, `Pay Supplier ₹5,000`), `Anil Hardware` (`Credit / Bill ₹6,200`)
+3. Navigate to each screen and capture clean PNGs:
+   ```bash
+   adb exec-out screencap -p > docs/screenshots/home_light.png
+   # Switch Theme Mode -> Dark in Settings
+   adb exec-out screencap -p > docs/screenshots/home_dark.png
+   adb exec-out screencap -p > docs/screenshots/customers_glass.png
+   adb exec-out screencap -p > docs/screenshots/transactions_glass.png
+   adb exec-out screencap -p > docs/screenshots/reports_glass.png
+   adb exec-out screencap -p > docs/screenshots/settings_animations.png
+   adb exec-out screencap -p > docs/screenshots/add_transaction_sheet.png
+   ```
+
+#### Option 2 — Android Studio Compose Preview Export
+1. Open the target screen composable in Android Studio (`DashboardScreen.kt`, `SettingsScreen.kt`, `TransactionEditorDialog.kt`).
+2. Add a temporary `@Preview(showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_NO)` / `UI_MODE_NIGHT_YES` wrapper passing dummy `AppSettings` / `DashboardSummary` data inside `KhataProTheme { LiquidGlassBackdrop { ... } }`.
+3. Right-click the rendered preview → **Copy Image** (or save via Layout Inspector) into `docs/screenshots/`.

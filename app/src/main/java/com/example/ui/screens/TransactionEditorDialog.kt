@@ -4,6 +4,7 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +68,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -84,7 +89,9 @@ import com.example.data.local.entity.TransactionType
 import com.example.data.repository.SaveTransactionResult
 import com.example.ui.components.DatePickerField
 import com.example.ui.i18n.LocalKhataStrings
+import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataTokens
+import com.example.ui.theme.LocalAnimationPreferences
 import com.example.ui.theme.LocalKhataColors
 import com.example.ui.theme.pressScale
 import com.example.ui.theme.springScaleEntrance
@@ -121,6 +128,7 @@ fun TransactionEditorDialog(
     val context = LocalContext.current
     val strings = LocalKhataStrings.current
     val khataColors = LocalKhataColors.current
+    val animPrefs = LocalAnimationPreferences.current
     val haptic = LocalHapticFeedback.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -395,15 +403,29 @@ fun TransactionEditorDialog(
             topStart = KhataTokens.SheetTopRadius,
             topEnd = KhataTokens.SheetTopRadius
         ),
-        containerColor = MaterialTheme.colorScheme.surface,
-        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.52f),
+        containerColor = khataColors.effectiveGlassSheetSurface,
+        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.48f),
         dragHandle = {
-            BottomSheetDefaults.DragHandle(color = MaterialTheme.colorScheme.outline)
+            BottomSheetDefaults.DragHandle(color = khataColors.glassBorderBottom)
         }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .drawBehind {
+                    drawLine(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.35f else 0.85f),
+                                Color.Transparent
+                            )
+                        ),
+                        start = Offset(size.width * 0.1f, 0.5f),
+                        end = Offset(size.width * 0.9f, 0.5f),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
                 .navigationBarsPadding()
                 .imePadding()
                 .padding(horizontal = KhataTokens.ScreenHorizontalPadding)
@@ -588,9 +610,13 @@ fun TransactionEditorDialog(
                             .testTag("txn_amount_input")
                     )
 
-                    if (showCalculatorBar || evaluatedCalcValue != null) {
+                    AnimatedVisibility(
+                        visible = showCalculatorBar || evaluatedCalcValue != null,
+                        enter = KhataMotion.expandFadeEnter(animPrefs),
+                        exit = KhataMotion.shrinkFadeExit(animPrefs)
+                    ) {
                         Surface(
-                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                            color = khataColors.effectiveGlassCardSurface,
                             shape = RoundedCornerShape(KhataTokens.CardRadius),
                             modifier = Modifier
                                 .fillMaxWidth()

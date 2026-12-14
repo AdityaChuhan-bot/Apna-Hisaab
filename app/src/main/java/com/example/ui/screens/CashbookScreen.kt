@@ -504,7 +504,7 @@ fun CashbookScreen(
                         entry = entry,
                         modifier = Modifier
                             .springScrollReveal()
-                            .animateItem(placementSpec = KhataMotion.listPlacementSpring),
+                            .animateItem(placementSpec = KhataMotion.listPlacementSpec(com.example.ui.theme.LocalAnimationPreferences.current)),
                         onEdit = {
                             editingEntry = entry
                             editorType = runCatching { CashbookType.valueOf(entry.type) }.getOrDefault(CashbookType.CASH_IN)
