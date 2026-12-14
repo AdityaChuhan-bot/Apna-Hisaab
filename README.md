@@ -13,7 +13,7 @@
 
 I built **KhataPro** for two deeply scientific reasons:
 1. Because I could.
-2. Because I was tired of OKCredit shoving ads, "instant loan" banners, and 47 blinking buttons in my face just so I could check who owes ₹500.
+2. Because I was tired of mainstream khata apps shoving ads, "instant loan" banners, and 47 blinking buttons in my face just so I could check who owes ₹500.
 
 **Not just for shops either.** KhataPro works as a complete alternative for **offices, traders, wholesalers, and small businesses** — and it is **not locked to businesses at all**. Want to use it purely for **personal use** (tracking money lent to friends, splitting bills with roommates, family IOUs, or your own monthly cashbook)? Go right ahead. Everything stays 100% offline on your phone, nothing phones home to the cloud, and the only thing popping up on your screen is the money people owe you.
 
@@ -72,7 +72,7 @@ I built **KhataPro** for two deeply scientific reasons:
 
 ### Extra Goodies (No Subscription Required)
 
-- **OKCredit Escape Hatch**: Import your old OKCredit PDF statements, CSVs, or JSON backups straight into KhataPro and never look back.
+- **Easy Migration Escape Hatch**: Import your old ledger PDF statements, CSVs, or JSON backups straight into KhataPro and never look back.
 - **Daily Cashbook**: Track everyday Cash In and Cash Out alongside your main ledger.
 - **UPI QR, GST Billing, Inventory & Business Card**: Show your merchant UPI QR, generate GST PDF bills, keep an eye on low stock, and share a neat digital shop card.
 - **Auto SMS & WhatsApp Receipts**: Optionally send payment confirmations and polite *"bhai, payment kab?"* due reminders.
@@ -88,7 +88,7 @@ I built **KhataPro** for two deeply scientific reasons:
 | **Language** | Kotlin |
 | **UI** | Jetpack Compose + Material 3 |
 | **Local Storage** | Room (SQLite) & DataStore — everything stays on your device |
-| **Extras** | AndroidX Biometric, Coil, ZXing (UPI QR), PDFBox (OKCredit PDF import) |
+| **Extras** | AndroidX Biometric, Coil, ZXing (UPI QR), PDFBox (PDF statement import) |
 | **Android Support** | Android 7.0+ (`minSdk 24`) up to Android 16 (`targetSdk 36`) |
 
 ---
