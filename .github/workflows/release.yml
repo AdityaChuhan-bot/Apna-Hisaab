@@ -4,14 +4,18 @@ on:
   push:
     branches:
       - main
-    tags:
-      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: khatapro-auto-release
+  cancel-in-progress: false
 
 jobs:
-  build-and-release:
+  build-test-release:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
 
     steps:
       - name: Checkout
@@ -32,39 +36,45 @@ jobs:
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace
 
-      - name: Decode keystore
-        if: startsWith(github.ref, 'refs/tags/')
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+      - name: Build installable APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Locate and name APK
+        id: apk
+        shell: bash
         run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "Missing KEYSTORE_BASE64 secret"
+          APK_PATH=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)
+          if [ -z "$APK_PATH" ]; then
+            echo "Debug APK was not generated."
             exit 1
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > my-upload-key.jks
-          test -s my-upload-key.jks
+          cp "$APK_PATH" KhataPro-latest.apk
+          echo "path=KhataPro-latest.apk" >> "$GITHUB_OUTPUT"
 
-      - name: Build release APK
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: Publish new release
         env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew assembleRelease --stacktrace
-
-      - name: Locate APK
-        if: startsWith(github.ref, 'refs/tags/')
-        id: apk
+          GH_TOKEN: ${{ github.token }}
         run: |
-          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" -print -quit)
-          test -n "$APK_PATH"
-          echo "path=$APK_PATH" >> "$GITHUB_OUTPUT"
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "${{ steps.apk.outputs.path }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "KhataPro Latest APK" \
+            --notes "Automatically built from commit ${GITHUB_SHA}. This is a debug-signed installable APK for testing." \
+            --target "$GITHUB_SHA"
 
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: ${{ steps.apk.outputs.path }}
-          tag_name: ${{ github.ref_name }}
-          name: KhataPro ${{ github.ref_name }}
-          generate_release_notes: true
+          echo "NEW_RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Remove previous releases and their tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          CURRENT_TAG="build-${GITHUB_RUN_NUMBER}"
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' |
+          while IFS= read -r OLD_TAG; do
+            [ -z "$OLD_TAG" ] && continue
+            if [ "$OLD_TAG" != "$CURRENT_TAG" ]; then
+              echo "Deleting previous release and tag: $OLD_TAG"
+              gh release delete "$OLD_TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            fi
+          done
