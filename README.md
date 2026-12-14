@@ -1,6 +1,6 @@
 # KhataPro
 
-**Your shop's ledger, minus the ads, minus the loan-shark pop-ups, and minus the UI that looks like a 2009 railway booking site.**
+**Your clean, offline ledger for shops, offices, traders, or just tracking who owes you ₹200 for chai — zero ads, zero loan pop-ups, zero clutter.**
 
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
@@ -15,7 +15,7 @@ I built **KhataPro** for two deeply scientific reasons:
 1. Because I could.
 2. Because I was tired of OKCredit shoving ads, "instant loan" banners, and 47 blinking buttons in my face just so I could check who owes ₹500.
 
-KhataPro is a 100% offline Android khata app that minds its own business. Your numbers stay on your phone, nothing phones home to the cloud, and the only thing popping up on your screen is the money people owe you.
+**Not just for shops either.** KhataPro works as a complete alternative for **offices, traders, wholesalers, and small businesses** — and it is **not locked to businesses at all**. Want to use it purely for **personal use** (tracking money lent to friends, splitting bills with roommates, family IOUs, or your own monthly cashbook)? Go right ahead. Everything stays 100% offline on your phone, nothing phones home to the cloud, and the only thing popping up on your screen is the money people owe you.
 
 ---
 
