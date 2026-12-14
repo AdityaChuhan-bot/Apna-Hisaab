@@ -75,7 +75,7 @@ I built **KhataPro** for two deeply scientific reasons:
 - **Easy Migration Escape Hatch**: Import your old ledger PDF statements, CSVs, or JSON backups straight into KhataPro and never look back.
 - **Daily Cashbook**: Track everyday Cash In and Cash Out alongside your main ledger.
 - **UPI QR, GST Billing, Inventory & Business Card**: Show your merchant UPI QR, generate GST PDF bills, keep an eye on low stock, and share a neat digital shop card.
-- **Auto SMS & WhatsApp Receipts**: Optionally send payment confirmations and polite *"bhai, payment kab?"* due reminders.
+- **SMS & WhatsApp Receipts**: Prepare and optionally send payment confirmations and due reminders. Read the SMS cost notice below before enabling direct SMS.
 - **PIN & Biometric Lock + Encrypted Backups**: Lock your books with a 4–6 digit PIN or fingerprint, and save encrypted backups whenever you want.
 - **Languages**: Switch between **English**, **हिन्दी (Hindi)**, and **Hinglish**.
 
@@ -98,8 +98,25 @@ I built **KhataPro** for two deeply scientific reasons:
 | Permission | When It's Used | Why |
 | :--- | :--- | :--- |
 | `USE_BIOMETRIC` | Install-time | Fingerprint / face unlock if you turn on App Lock |
-| `SEND_SMS` | Optional (asked at runtime) | Only if you turn on Auto Direct SMS receipts or send a direct SMS reminder |
+| `SEND_SMS` | Optional (requested at runtime) | Used only for direct SMS sending when you choose that feature. SMS is sent through your SIM/mobile operator, not a free KhataPro messaging service |
 | Photos & Files | Zero extra permissions | Uses Android's built-in Photo Picker and file picker — no creepy full-storage access |
+
+---
+
+## SMS Charges
+
+### Important: SMS Charges & Mobile-Operator Fees
+
+**Direct SMS messages may cost you money.** KhataPro does not provide free SMS credits and does not pay your mobile operator's messaging charges.
+
+- When you choose a direct-SMS feature, the message is sent using your phone's SIM and mobile network. Your mobile operator may deduct SMS balance or charge you according to your recharge plan, tariff, and applicable terms.
+- Some plans include a limited SMS allowance; others may charge per message. Special, international, roaming, or other non-standard messages may have different rates. Check with your operator before enabling or using direct SMS.
+- Each SMS segment may be counted separately. Long messages, Unicode characters (including some Hindi text), and multi-part messages can use more than one SMS segment and may therefore cost more than one standard SMS.
+- **WhatsApp messages are not SMS.** Sharing or sending through WhatsApp does not use your SMS allowance, but it requires WhatsApp and an internet connection; your mobile data or Wi-Fi plan may apply.
+- KhataPro does not add a messaging fee. Any SMS charge is imposed by your SIM/mobile operator and is your responsibility.
+- If you do not want possible SMS charges, do not grant the SMS permission or use direct-SMS sending. Use WhatsApp sharing or another non-SMS option instead.
+
+Permission is optional. Review the recipient and message before sending, and check your operator's current tariff for exact pricing. KhataPro cannot display or guarantee your carrier's SMS rates.
 
 ---
 
@@ -128,7 +145,7 @@ I built **KhataPro** for two deeply scientific reasons:
 
 ## Building a Release APK
 
-Every time a `v*` tag (like `v1.0.0`) is pushed, [`.github/workflows/release.yml`](.github/workflows/release.yml) automatically runs the unit tests, signs the release APK using the repository's keystore secrets (`KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`), and drops the ready-to-install APK onto [GitHub Releases](https://github.com/AdityaChuhan-bot/Khatapro/releases).
+On every push to `main` (or when manually started from GitHub Actions), [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the unit tests, builds an installable **debug-signed APK**, and publishes it to [GitHub Releases](https://github.com/AdityaChuhan-bot/Khatapro/releases). This workflow currently generates a temporary Android debug keystore during the build; it does not use the release keystore secrets listed in the app's Gradle signing configuration. The generated APK is for testing and is not a production/Play Store-signed release.
 
 ---
 
