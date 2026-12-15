@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material3.AlertDialog
@@ -71,6 +72,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.draw.alpha
+import com.example.BuildConfig
 import com.example.data.local.AnimationSpeed
 import com.example.data.local.AnimationStyle
 import com.example.data.local.AppSettings
@@ -80,6 +82,7 @@ import com.example.ui.components.HeroGlassCard
 import com.example.ui.components.KhataPullToRefreshBox
 import com.example.ui.components.LocalBottomBarScrollConnection
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.StatusPill
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataTokens
@@ -109,6 +112,9 @@ fun SettingsScreen(
     onOpenReports: () -> Unit = {},
     onOpenCashbook: () -> Unit = {},
     onOpenAdvancedSettings: () -> Unit = {},
+    isUpdateAvailable: Boolean = false,
+    installedVersionName: String = BuildConfig.VERSION_NAME,
+    onOpenAppUpdates: () -> Unit = {},
     onEmitMessage: (String) -> Unit,
     onRefresh: () -> Unit = {}
 ) {
@@ -679,6 +685,78 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                             contentDescription = "Open Advanced Settings",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            // App Updates (GitHub Releases — Notification-only / Manual Download)
+            item {
+                GlassCard(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenAppUpdates()
+                    },
+                    cornerRadius = KhataTokens.CardRadius,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .staggeredReveal(6)
+                        .testTag("settings_updates_card")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(KhataTokens.IconTileRadius))
+                                .background(
+                                    if (isUpdateAvailable) khataColors.receivableContainer
+                                    else MaterialTheme.colorScheme.primaryContainer
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.SystemUpdate,
+                                contentDescription = "App Updates",
+                                tint = if (isUpdateAvailable) khataColors.receivable
+                                else MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(KhataTokens.IconMd)
+                            )
+                        }
+                        Spacer(Modifier.width(KhataTokens.SpacingMd))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm)
+                            ) {
+                                Text(
+                                    text = "App Updates",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                if (isUpdateAvailable) {
+                                    StatusPill(
+                                        text = "New",
+                                        color = khataColors.receivable,
+                                        containerColor = khataColors.receivableContainer
+                                    )
+                                }
+                            }
+                            Text(
+                                text = if (isUpdateAvailable) {
+                                    "Update ready to review & download • Installed v$installedVersionName"
+                                } else {
+                                    "Check GitHub Releases • Installed v$installedVersionName"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Open App Updates",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

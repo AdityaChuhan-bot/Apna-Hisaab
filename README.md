@@ -78,6 +78,18 @@ I built **KhataPro** for two deeply scientific reasons:
 - **SMS & WhatsApp Receipts**: Prepare and optionally send payment confirmations and due reminders. Read the SMS cost notice below before enabling direct SMS.
 - **PIN & Biometric Lock + Encrypted Backups**: Lock your books with a 4–6 digit PIN or fingerprint, and save encrypted backups whenever you want.
 - **Languages**: Switch between **English**, **हिन्दी (Hindi)**, and **Hinglish**.
+- **Notification-Only App Updates**: Checks GitHub Releases when you're online and nudges you once if a newer version is out — never downloads anything behind your back.
+
+---
+
+## App Updates (Zero Sneaky Background Downloads)
+
+Because KhataPro is distributed via [GitHub Releases](https://github.com/AdityaChuhan-bot/Khatapro/releases) instead of an ad-stuffed app store, it includes a lightweight, **notification-only update checker**:
+
+- **GitHub Releases Source**: Checks the official `AdityaChuhan-bot/Khatapro` latest release over HTTPS and compares its version against the build installed on your phone.
+- **Notification-Only**: When a newer release is found, KhataPro posts one simple notification (`KhataPro update available`) and won't nag you twice for the same version. It **never** auto-downloads or silently installs anything in the background.
+- **Manual Download & Install**: Tap the notification (or open **More → App Updates**) to read the release notes and explicitly tap **Update**. KhataPro downloads the verified GitHub APK, confirms the package belongs to KhataPro, and hands it to Android's standard system installer so you approve the install yourself.
+- **Internet & Offline Guarantee**: An internet connection is only needed to check for or download updates (checks run throttled on launch and when connectivity returns). Your ledger, customers, reports, calculators, and local backups stay **100% offline** at all times.
 
 ---
 
@@ -97,6 +109,9 @@ I built **KhataPro** for two deeply scientific reasons:
 
 | Permission | When It's Used | Why |
 | :--- | :--- | :--- |
+| `INTERNET` & `ACCESS_NETWORK_STATE` | Install-time | Used strictly to check [GitHub Releases](https://github.com/AdityaChuhan-bot/Khatapro/releases) for newer versions and download the APK only when you tap **Update**. Your ledger data never leaves your phone |
+| `POST_NOTIFICATIONS` | Optional (Android 13+, runtime) | Shows a single notification when a newer KhataPro release is available |
+| `REQUEST_INSTALL_PACKAGES` | Manual update only | Lets KhataPro open Android's system PackageInstaller after you explicitly download a verified update APK |
 | `USE_BIOMETRIC` | Install-time | Fingerprint / face unlock if you turn on App Lock |
 | `SEND_SMS` | Optional (requested at runtime) | Used only for direct SMS sending when you choose that feature. SMS is sent through your SIM/mobile operator, not a free KhataPro messaging service |
 | Photos & Files | Zero extra permissions | Uses Android's built-in Photo Picker and file picker — no creepy full-storage access |

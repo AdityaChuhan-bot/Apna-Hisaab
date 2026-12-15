@@ -77,6 +77,9 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
     val importEngine = app.importEngine
     val backupEngine = app.backupEngine
     val pdfGenerator = app.pdfGenerator
+    val updateManager = app.updateManager
+
+    val updateUiState: StateFlow<com.example.data.update.UpdateUiState> = updateManager.uiState
 
     val settings: StateFlow<AppSettings> = settingsStore.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
@@ -810,4 +813,29 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
                 .onFailure { emitMessage(it.message ?: "Failed to save message templates") }
         }
     }
+
+    // -------------------------------------------------------------------------
+    // GITHUB RELEASE UPDATE CHECKER (NOTIFICATION-ONLY / MANUAL DOWNLOAD)
+    // -------------------------------------------------------------------------
+
+    fun checkForUpdatesManual() {
+        updateManager.checkForUpdatesManual()
+    }
+
+    fun startUpdateDownload(release: com.example.data.update.GitHubReleaseInfo) {
+        updateManager.startDownload(release)
+    }
+
+    fun cancelUpdateDownload() {
+        updateManager.cancelDownload()
+    }
+
+    fun createUpdateInstallIntent(apkFilePath: String): android.content.Intent? =
+        updateManager.createInstallIntent(apkFilePath)
+
+    fun canRequestPackageInstalls(): Boolean =
+        updateManager.canRequestPackageInstalls()
+
+    fun createUnknownSourcesSettingsIntent(): android.content.Intent =
+        updateManager.createUnknownSourcesSettingsIntent()
 }

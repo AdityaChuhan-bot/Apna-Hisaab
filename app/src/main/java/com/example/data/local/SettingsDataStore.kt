@@ -93,7 +93,17 @@ data class AppSettings(
     val autoSmsOnPaymentEnabled: Boolean = true,
     val autoWhatsAppOnPaymentEnabled: Boolean = true,
     val customReminderTemplate: String = "",
-    val customReceiptTemplate: String = ""
+    val customReceiptTemplate: String = "",
+    val lastUpdateCheckMillis: Long = 0L,
+    val lastNotifiedUpdateTag: String = "",
+    val cachedReleaseTag: String = "",
+    val cachedReleaseName: String = "",
+    val cachedReleaseNotes: String = "",
+    val cachedReleaseApkName: String = "",
+    val cachedReleaseApkUrl: String = "",
+    val cachedReleaseApkSize: Long = 0L,
+    val cachedReleasePublishedAt: String = "",
+    val cachedReleaseHtmlUrl: String = ""
 ) {
     val isPinEnabled: Boolean get() = pinHash.isNotBlank() && pinSalt.isNotBlank()
     val animationPreferences: AnimationPreferences
@@ -134,6 +144,16 @@ class SettingsDataStore(private val context: Context) {
         val AUTO_WHATSAPP_ON_PAYMENT = booleanPreferencesKey("auto_whatsapp_on_payment")
         val CUSTOM_REMINDER_TEMPLATE = stringPreferencesKey("custom_reminder_template")
         val CUSTOM_RECEIPT_TEMPLATE = stringPreferencesKey("custom_receipt_template")
+        val LAST_UPDATE_CHECK_MILLIS = longPreferencesKey("last_update_check_millis")
+        val LAST_NOTIFIED_UPDATE_TAG = stringPreferencesKey("last_notified_update_tag")
+        val CACHED_RELEASE_TAG = stringPreferencesKey("cached_release_tag")
+        val CACHED_RELEASE_NAME = stringPreferencesKey("cached_release_name")
+        val CACHED_RELEASE_NOTES = stringPreferencesKey("cached_release_notes")
+        val CACHED_RELEASE_APK_NAME = stringPreferencesKey("cached_release_apk_name")
+        val CACHED_RELEASE_APK_URL = stringPreferencesKey("cached_release_apk_url")
+        val CACHED_RELEASE_APK_SIZE = longPreferencesKey("cached_release_apk_size")
+        val CACHED_RELEASE_PUBLISHED_AT = stringPreferencesKey("cached_release_published_at")
+        val CACHED_RELEASE_HTML_URL = stringPreferencesKey("cached_release_html_url")
     }
 
     val settingsFlow: Flow<AppSettings> = context.khataProDataStore.data.map { prefs ->
@@ -167,7 +187,17 @@ class SettingsDataStore(private val context: Context) {
             autoSmsOnPaymentEnabled = prefs[Keys.AUTO_SMS_ON_PAYMENT] ?: true,
             autoWhatsAppOnPaymentEnabled = prefs[Keys.AUTO_WHATSAPP_ON_PAYMENT] ?: true,
             customReminderTemplate = prefs[Keys.CUSTOM_REMINDER_TEMPLATE] ?: "",
-            customReceiptTemplate = prefs[Keys.CUSTOM_RECEIPT_TEMPLATE] ?: ""
+            customReceiptTemplate = prefs[Keys.CUSTOM_RECEIPT_TEMPLATE] ?: "",
+            lastUpdateCheckMillis = prefs[Keys.LAST_UPDATE_CHECK_MILLIS] ?: 0L,
+            lastNotifiedUpdateTag = prefs[Keys.LAST_NOTIFIED_UPDATE_TAG] ?: "",
+            cachedReleaseTag = prefs[Keys.CACHED_RELEASE_TAG] ?: "",
+            cachedReleaseName = prefs[Keys.CACHED_RELEASE_NAME] ?: "",
+            cachedReleaseNotes = prefs[Keys.CACHED_RELEASE_NOTES] ?: "",
+            cachedReleaseApkName = prefs[Keys.CACHED_RELEASE_APK_NAME] ?: "",
+            cachedReleaseApkUrl = prefs[Keys.CACHED_RELEASE_APK_URL] ?: "",
+            cachedReleaseApkSize = prefs[Keys.CACHED_RELEASE_APK_SIZE] ?: 0L,
+            cachedReleasePublishedAt = prefs[Keys.CACHED_RELEASE_PUBLISHED_AT] ?: "",
+            cachedReleaseHtmlUrl = prefs[Keys.CACHED_RELEASE_HTML_URL] ?: ""
         )
     }
 
@@ -277,6 +307,38 @@ class SettingsDataStore(private val context: Context) {
         context.khataProDataStore.edit { prefs ->
             prefs[Keys.CUSTOM_REMINDER_TEMPLATE] = reminder.trim()
             prefs[Keys.CUSTOM_RECEIPT_TEMPLATE] = receipt.trim()
+        }
+    }
+
+    suspend fun recordUpdateCheck(
+        checkedAtMillis: Long,
+        tagName: String? = null,
+        releaseName: String? = null,
+        releaseNotes: String? = null,
+        apkAssetName: String? = null,
+        apkDownloadUrl: String? = null,
+        apkSizeBytes: Long? = null,
+        publishedAt: String? = null,
+        htmlUrl: String? = null
+    ) {
+        context.khataProDataStore.edit { prefs ->
+            prefs[Keys.LAST_UPDATE_CHECK_MILLIS] = checkedAtMillis
+            if (tagName != null) {
+                prefs[Keys.CACHED_RELEASE_TAG] = tagName
+                prefs[Keys.CACHED_RELEASE_NAME] = releaseName.orEmpty()
+                prefs[Keys.CACHED_RELEASE_NOTES] = releaseNotes.orEmpty()
+                prefs[Keys.CACHED_RELEASE_APK_NAME] = apkAssetName.orEmpty()
+                prefs[Keys.CACHED_RELEASE_APK_URL] = apkDownloadUrl.orEmpty()
+                prefs[Keys.CACHED_RELEASE_APK_SIZE] = apkSizeBytes ?: 0L
+                prefs[Keys.CACHED_RELEASE_PUBLISHED_AT] = publishedAt.orEmpty()
+                prefs[Keys.CACHED_RELEASE_HTML_URL] = htmlUrl.orEmpty()
+            }
+        }
+    }
+
+    suspend fun recordNotifiedUpdateTag(tagName: String) {
+        context.khataProDataStore.edit { prefs ->
+            prefs[Keys.LAST_NOTIFIED_UPDATE_TAG] = tagName.trim()
         }
     }
 }

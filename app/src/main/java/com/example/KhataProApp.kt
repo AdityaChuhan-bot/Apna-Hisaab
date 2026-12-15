@@ -7,6 +7,7 @@ import com.example.data.local.KhataProDatabase
 import com.example.data.local.SettingsDataStore
 import com.example.data.pdf.PdfReportGenerator
 import com.example.data.repository.LedgerRepository
+import com.example.data.update.AppUpdateManager
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -24,11 +25,20 @@ class KhataProApp : Application() {
     val importEngine: OkCreditImportEngine by lazy { OkCreditImportEngine(this, database) }
     val backupEngine: BackupRestoreEngine by lazy { BackupRestoreEngine(this, database) }
     val pdfGenerator: PdfReportGenerator by lazy { PdfReportGenerator(this) }
+    val updateManager: AppUpdateManager by lazy {
+        AppUpdateManager(
+            context = this,
+            settingsDataStore = settingsDataStore,
+            scope = appScope
+        )
+    }
 
     override fun onCreate() {
         super.onCreate()
         runCatching { PDFBoxResourceLoader.init(applicationContext) }
         scheduleAutoBackupCheck()
+        updateManager.startMonitoringConnectivity()
+        updateManager.checkForUpdatesOnLaunch()
     }
 
     /**

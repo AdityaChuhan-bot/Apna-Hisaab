@@ -1,5 +1,6 @@
 package com.example
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -96,9 +97,11 @@ import androidx.navigation.navArgument
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import com.example.data.local.entity.PartyType
 import com.example.data.local.entity.TransactionType
+import com.example.data.update.UpdateNotificationHelper
 import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.screens.AdvancedSettingsScreen
 import com.example.ui.screens.AppLockScreen
+import com.example.ui.screens.AppUpdateScreen
 import com.example.ui.screens.BillingScreen
 import com.example.ui.screens.BusinessCardScreen
 import com.example.ui.screens.CashbookScreen
@@ -141,6 +144,7 @@ const val ROUTE_INVENTORY = "inventory"
 const val ROUTE_CASHBOOK = "cashbook"
 const val ROUTE_BUSINESS_CARD = "business_card"
 const val ROUTE_UPI_QR = "upi_qr?partyId={partyId}&amountPaise={amountPaise}"
+const val ROUTE_APP_UPDATE = "app_update"
 
 private data class TopLevelDestination(
     val route: String,
@@ -169,14 +173,17 @@ private fun topLevelIndex(route: String?): Int = TopLevelRoutes.indexOf(route)
 class MainActivity : FragmentActivity() {
 
     private val viewModel: KhataProViewModel by viewModels()
+    private val openUpdatesSignal = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleNotificationIntent(intent)
         enableEdgeToEdge()
         enableHighestRefreshRate()
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val isUnlocked by viewModel.isUnlocked.collectAsStateWithLifecycle()
+            val shouldOpenUpdates by openUpdatesSignal.collectAsStateWithLifecycle()
             var showLaunchReveal by rememberSaveable { mutableStateOf(true) }
 
             KhataProTheme(
@@ -195,7 +202,9 @@ class MainActivity : FragmentActivity() {
                     } else {
                         KhataProShell(
                             viewModel = viewModel,
-                            settings = settings
+                            settings = settings,
+                            shouldOpenUpdates = shouldOpenUpdates,
+                            onConsumedOpenUpdates = { openUpdatesSignal.value = false }
                         )
                     }
 
@@ -207,6 +216,19 @@ class MainActivity : FragmentActivity() {
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleNotificationIntent(intent)
+    }
+
+    private fun handleNotificationIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(UpdateNotificationHelper.EXTRA_OPEN_UPDATES, false) == true) {
+            openUpdatesSignal.value = true
+            intent.removeExtra(UpdateNotificationHelper.EXTRA_OPEN_UPDATES)
         }
     }
 
@@ -345,7 +367,9 @@ private fun KhataLaunchSplash(
 @Composable
 private fun KhataProShell(
     viewModel: KhataProViewModel,
-    settings: com.example.data.local.AppSettings
+    settings: com.example.data.local.AppSettings,
+    shouldOpenUpdates: Boolean = false,
+    onConsumedOpenUpdates: () -> Unit = {}
 ) {
     val strings = LocalKhataStrings.current
     val khataColors = LocalKhataColors.current
@@ -423,6 +447,17 @@ private fun KhataProShell(
 
     LaunchedEffect(currentRoute) {
         isBottomBarVisible = true
+    }
+
+    LaunchedEffect(shouldOpenUpdates) {
+        if (shouldOpenUpdates) {
+            onConsumedOpenUpdates()
+            if (currentRoute != ROUTE_APP_UPDATE) {
+                navController.navigate(ROUTE_APP_UPDATE) {
+                    launchSingleTop = true
+                }
+            }
+        }
     }
 
     fun navigateTopLevel(route: String) {
@@ -747,6 +782,7 @@ private fun KhataProShell(
                         }
 
                         composable(ROUTE_SETTINGS) {
+                            val updateState by viewModel.updateUiState.collectAsStateWithLifecycle()
                             SettingsScreen(
                                 settings = settings,
                                 onUpdateBusinessProfile = viewModel::updateBusinessProfile,
@@ -764,8 +800,26 @@ private fun KhataProShell(
                                 onOpenReports = { navController.navigate(ROUTE_REPORTS) },
                                 onOpenCashbook = { navController.navigate(ROUTE_CASHBOOK) },
                                 onOpenAdvancedSettings = { navController.navigate(ROUTE_ADVANCED_SETTINGS) },
+                                isUpdateAvailable = updateState.isUpdateAvailable,
+                                installedVersionName = updateState.installedVersionName.ifBlank { BuildConfig.VERSION_NAME },
+                                onOpenAppUpdates = { navController.navigate(ROUTE_APP_UPDATE) },
                                 onEmitMessage = viewModel::emitMessage,
                                 onRefresh = { viewModel.refreshLocalBackups() }
+                            )
+                        }
+
+                        composable(ROUTE_APP_UPDATE) {
+                            val updateState by viewModel.updateUiState.collectAsStateWithLifecycle()
+                            AppUpdateScreen(
+                                state = updateState,
+                                onCheckForUpdates = viewModel::checkForUpdatesManual,
+                                onStartDownload = viewModel::startUpdateDownload,
+                                onCancelDownload = viewModel::cancelUpdateDownload,
+                                onCreateInstallIntent = viewModel::createUpdateInstallIntent,
+                                canRequestPackageInstalls = viewModel::canRequestPackageInstalls,
+                                onCreateUnknownSourcesIntent = viewModel::createUnknownSourcesSettingsIntent,
+                                onEmitMessage = viewModel::emitMessage,
+                                onBack = { navController.popBackStack() }
                             )
                         }
 
