@@ -111,7 +111,7 @@ fun AppLockScreen(
             }
         )
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock Khata Pro")
+            .setTitle("Unlock Len den")
             .setSubtitle(businessName.ifBlank { "Authenticate to view your ledger" })
             .setNegativeButtonText("Use PIN")
             .build()
@@ -192,7 +192,7 @@ fun AppLockScreen(
                 }
 
                 Text(
-                    businessName.ifBlank { "Khata Pro" },
+                    businessName.ifBlank { "Len den" },
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )

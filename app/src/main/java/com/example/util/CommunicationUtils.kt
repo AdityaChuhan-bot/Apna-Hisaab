@@ -246,7 +246,7 @@ object CommunicationUtils {
     ): String {
         val upiLine = if (merchantUpiId.isNotBlank()) " Pay via UPI: $merchantUpiId." else ""
         return template
-            .replace("{business}", businessName.ifBlank { "KhataPro Business" })
+            .replace("{business}", businessName.ifBlank { "Len den Business" })
             .replace("{customer}", customerName)
             .replace("{amount}", MoneyUtils.formatRupees(amountPaise))
             .replace("{balance}", MoneyUtils.formatRupees(kotlin.math.abs(balancePaise)))

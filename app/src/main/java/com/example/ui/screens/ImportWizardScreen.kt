@@ -695,7 +695,7 @@ fun ImportWizardScreen(
                             val bullets = listOf(
                                 "OKCredit PDF backups & statements — pick 2 or more PDFs at once (or tap Add PDF) to merge into one unified ledger database",
                                 "CSV statements & OKCredit/ledger spreadsheets (customer, phone, credit/debit, dates, notes)",
-                                "JSON ledger exports & KhataPro backup files (plain or AES-256-GCM encrypted)",
+                                "JSON ledger exports & Len den backup files (plain or AES-256-GCM encrypted)",
                                 "ZIP archives containing PDF, CSV, JSON, or SQLite files (with Zip-Slip safety checks)",
                                 "Unencrypted SQLite (.db / .sqlite) ledger databases",
                                 "Atomic import with automatic rollback, duplicate merging, & post-import balance verification"

@@ -919,7 +919,7 @@ fun DashboardScreen(
                         GlassCard(modifier = Modifier.fillMaxWidth()) {
                             EmptyStateView(
                                 icon = Icons.AutoMirrored.Outlined.ReceiptLong,
-                                title = "Welcome to Khata Pro",
+                                title = "Welcome to Len den",
                                 subtitle = "Add your first customer or supplier above, or record a credit or payment entry to begin tracking your ledger.",
                                 actionLabel = "Add Customer",
                                 onAction = onQuickAddCustomer

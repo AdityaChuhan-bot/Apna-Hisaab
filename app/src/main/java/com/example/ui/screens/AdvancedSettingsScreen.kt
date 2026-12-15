@@ -429,7 +429,7 @@ fun AdvancedSettingsScreen(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onExportCsv { file ->
-                                    CommunicationUtils.shareFile(context, file, "text/csv", "Export Khata Pro Ledger CSV")
+                                    CommunicationUtils.shareFile(context, file, "text/csv", "Export Len den Ledger CSV")
                                 }
                             },
                             interactionSource = csvInteraction,
@@ -503,7 +503,7 @@ fun AdvancedSettingsScreen(
                                             context,
                                             snap.file,
                                             "application/json",
-                                            "Share Khata Pro Backup"
+                                            "Share Len den Backup"
                                         )
                                     },
                                     modifier = Modifier.minimumInteractiveComponentSize()
@@ -594,8 +594,8 @@ fun AdvancedSettingsScreen(
                         }
                         pendingExportPassphrase = if (encrypt) passphrase else null
                         showCreateBackupDialog = false
-                        val ext = if (encrypt) "khatapro.enc.json" else "khatapro.json"
-                        exportDocLauncher.launch("KhataPro_Backup_${System.currentTimeMillis()}.$ext")
+                        val ext = if (encrypt) "lenden.enc.json" else "lenden.json"
+                        exportDocLauncher.launch("LenDen_Backup_${System.currentTimeMillis()}.$ext")
                     }) {
                         Text("Export File")
                     }

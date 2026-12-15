@@ -211,7 +211,7 @@ fun CashbookScreen(
                                     context = context,
                                     file = file,
                                     mimeType = "text/csv",
-                                    chooserTitle = "Khata Pro Cashbook (${selectedPeriod.label})"
+                                    chooserTitle = "Len den Cashbook (${selectedPeriod.label})"
                                 )
                             }
                         },

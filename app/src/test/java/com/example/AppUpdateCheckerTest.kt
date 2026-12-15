@@ -92,10 +92,10 @@ class AppUpdateCheckerTest {
     fun releaseParser_parsesSemVerAndCiBuildReleasesDynamically() {
         val semVerJson = buildReleaseJson(
             tag = "v1.2.0",
-            name = "KhataPro 1.2.0",
+            name = "Len den 1.2.0",
             body = "- Faster ledger search\n- Bug fixes",
-            assetName = "KhataPro-v1.2.0-release.apk",
-            downloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/v1.2.0/KhataPro-v1.2.0-release.apk",
+            assetName = "Len-den-v1.2.0-release.apk",
+            downloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/v1.2.0/Len-den-v1.2.0-release.apk",
             size = 18_432_000L
         )
         val parsed = GitHubReleaseParser.parseLatestReleaseJson(semVerJson)
@@ -103,15 +103,15 @@ class AppUpdateCheckerTest {
         val release = (parsed as ReleaseParseResult.Success).release
         assertEquals("v1.2.0", release.tagName)
         assertEquals("1.2.0", release.displayVersion)
-        assertEquals("KhataPro-v1.2.0-release.apk", release.apkAssetName)
+        assertEquals("Len-den-v1.2.0-release.apk", release.apkAssetName)
         assertEquals(18_432_000L, release.apkSizeBytes)
 
         val ciJson = buildReleaseJson(
             tag = "build-42",
-            name = "KhataPro Latest APK",
+            name = "Len den Latest APK",
             body = "Automated debug build",
-            assetName = "KhataPro-latest.apk",
-            downloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/build-42/KhataPro-latest.apk",
+            assetName = "Len-den-latest.apk",
+            downloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/build-42/Len-den-latest.apk",
             size = 22_000_000L
         )
         val parsedCi = GitHubReleaseParser.parseLatestReleaseJson(ciJson)
@@ -364,10 +364,10 @@ class AppUpdateCheckerTest {
         val release = GitHubReleaseInfo(
             tagName = "v1.2.3",
             displayVersion = "1.2.3",
-            releaseName = "KhataPro 1.2.3",
+            releaseName = "Len den 1.2.3",
             releaseNotes = "Fixes",
-            apkAssetName = "KhataPro.apk",
-            apkDownloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/v1.2.3/KhataPro.apk",
+            apkAssetName = "Len-den.apk",
+            apkDownloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/v1.2.3/Len-den.apk",
             apkSizeBytes = 1000L,
             publishedAt = "2026-03-01T10:00:00Z",
             htmlUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/tag/v1.2.3"
@@ -384,7 +384,7 @@ class AppUpdateCheckerTest {
         val notification = shadowNm.getNotification(UpdateNotificationHelper.NOTIFICATION_ID)
         assertNotNull(notification)
         assertEquals(
-            "KhataPro update available",
+            "Len den update available",
             notification.extras.getString(android.app.Notification.EXTRA_TITLE)
         )
         assertEquals(

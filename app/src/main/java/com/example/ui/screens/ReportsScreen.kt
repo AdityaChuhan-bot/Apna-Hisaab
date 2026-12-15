@@ -426,7 +426,7 @@ fun ReportsScreen(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         viewModel.generateBusinessReportPdf(category.label, periodLabel, filteredTxns) { pdf ->
-                            viewModel.pdfGenerator.printPdfFile(context, pdf, "Khata Pro Report - $periodLabel")
+                            viewModel.pdfGenerator.printPdfFile(context, pdf, "Len den Report - $periodLabel")
                         }
                     },
                     interactionSource = printInteraction,

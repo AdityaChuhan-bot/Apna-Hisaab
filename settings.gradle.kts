@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "KhataPro"
+rootProject.name = "Len den"
 
 include(":app")

@@ -70,7 +70,7 @@ interface ApkPackageVerifier {
 }
 
 class HttpURLConnectionReleaseClient(
-    private val userAgent: String = "KhataPro-Android/${BuildConfig.VERSION_NAME}",
+    private val userAgent: String = "LenDen-Android/${BuildConfig.VERSION_NAME}",
     private val connectTimeoutMs: Int = 12_000,
     private val readTimeoutMs: Int = 20_000
 ) : ReleaseHttpClient {
@@ -695,7 +695,7 @@ class AppUpdateManager(
                     if (!packageMatches) {
                         runCatching { finalApkFile.delete() }
                         val failed = ApkDownloadState.Failed(
-                            "Package verification failed. The downloaded APK does not match KhataPro (${context.packageName}) and was discarded."
+                            "Package verification failed. The downloaded APK does not match Len den (${context.packageName}) and was discarded."
                         )
                         _uiState.update { it.copy(downloadState = failed) }
                         failed
@@ -795,7 +795,7 @@ class AppUpdateManager(
             displayVersion = VersionComparator.displayVersion(cachedReleaseTag),
             releaseName = cachedReleaseName.ifBlank { cachedReleaseTag },
             releaseNotes = cachedReleaseNotes.ifBlank { "No release notes provided for this update." },
-            apkAssetName = cachedReleaseApkName.ifBlank { "KhataPro.apk" },
+            apkAssetName = cachedReleaseApkName.ifBlank { "Len-den.apk" },
             apkDownloadUrl = cachedReleaseApkUrl,
             apkSizeBytes = cachedReleaseApkSize.coerceAtLeast(0L),
             publishedAt = cachedReleasePublishedAt,

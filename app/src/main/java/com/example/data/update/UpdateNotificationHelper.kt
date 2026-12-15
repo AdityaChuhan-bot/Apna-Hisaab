@@ -45,7 +45,7 @@ class UpdateNotificationHelper(
                     CHANNEL_NAME,
                     NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
-                    description = "Notifies when a new KhataPro version is published on GitHub Releases."
+                    description = "Notifies when a new Len den version is published on GitHub Releases."
                 }
                 manager.createNotificationChannel(channel)
             }
@@ -79,7 +79,7 @@ class UpdateNotificationHelper(
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
 
-            val title = "KhataPro update available"
+            val title = "Len den update available"
             val body = "Version ${release.displayVersion} is ready to download."
 
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
