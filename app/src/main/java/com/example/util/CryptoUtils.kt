@@ -89,7 +89,7 @@ object CryptoUtils {
         val obj = JSONObject(envelopeJson)
         val magic = obj.optString("magic", "")
         if (magic != ENCRYPTED_ENVELOPE_MAGIC) {
-            throw IllegalArgumentException("Not a valid Len den encrypted backup envelope.")
+            throw IllegalArgumentException("Not a valid Apna Hisaab encrypted backup envelope.")
         }
         val iterations = obj.optInt("iterations", PBKDF2_ITERATIONS).coerceIn(10_000, 500_000)
         val salt = decodeB64(obj.getString("salt"))

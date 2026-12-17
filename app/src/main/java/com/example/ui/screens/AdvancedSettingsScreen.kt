@@ -429,7 +429,7 @@ fun AdvancedSettingsScreen(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onExportCsv { file ->
-                                    CommunicationUtils.shareFile(context, file, "text/csv", "Export Len den Ledger CSV")
+                                    CommunicationUtils.shareFile(context, file, "text/csv", "Export Apna Hisaab Ledger CSV")
                                 }
                             },
                             interactionSource = csvInteraction,
@@ -503,7 +503,7 @@ fun AdvancedSettingsScreen(
                                             context,
                                             snap.file,
                                             "application/json",
-                                            "Share Len den Backup"
+                                            "Share Apna Hisaab Backup"
                                         )
                                     },
                                     modifier = Modifier.minimumInteractiveComponentSize()
@@ -594,8 +594,8 @@ fun AdvancedSettingsScreen(
                         }
                         pendingExportPassphrase = if (encrypt) passphrase else null
                         showCreateBackupDialog = false
-                        val ext = if (encrypt) "lenden.enc.json" else "lenden.json"
-                        exportDocLauncher.launch("LenDen_Backup_${System.currentTimeMillis()}.$ext")
+                        val ext = if (encrypt) "apnahisaab.enc.json" else "apnahisaab.json"
+                        exportDocLauncher.launch("ApnaHisaab_Backup_${System.currentTimeMillis()}.$ext")
                     }) {
                         Text("Export File")
                     }

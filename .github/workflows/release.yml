@@ -60,8 +60,8 @@ jobs:
             echo "Debug APK was not generated."
             exit 1
           fi
-          cp "$APK_PATH" Len-den-latest.apk
-          echo "path=Len-den-latest.apk" >> "$GITHUB_OUTPUT"
+          cp "$APK_PATH" Apna-Hisaab-latest.apk
+          echo "path=Apna-Hisaab-latest.apk" >> "$GITHUB_OUTPUT"
 
       - name: Publish new release
         env:
@@ -70,7 +70,7 @@ jobs:
           TAG="build-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" "${{ steps.apk.outputs.path }}" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Len den Latest APK" \
+            --title "Apna Hisaab Latest APK" \
             --notes "Automatically built from commit ${GITHUB_SHA}. This is a debug-signed installable APK for testing." \
             --target "$GITHUB_SHA"
 

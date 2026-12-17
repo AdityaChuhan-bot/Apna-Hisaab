@@ -342,14 +342,14 @@ private fun KhataLaunchSplash(
             ) {
                 Icon(
                     imageVector = Icons.Filled.AccountBalanceWallet,
-                    contentDescription = "Len den",
+                    contentDescription = "Apna Hisaab",
                     tint = khataColors.onHero,
                     modifier = Modifier.size(KhataTokens.AvatarSm)
                 )
             }
             Spacer(Modifier.height(KhataTokens.SpacingLg))
             Text(
-                text = "Len den",
+                text = "Apna Hisaab",
                 style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
                 color = khataColors.onHero
             )

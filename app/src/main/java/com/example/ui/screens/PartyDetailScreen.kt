@@ -713,7 +713,7 @@ fun PartyDetailScreen(
                                     label = strings.print,
                                     onClick = {
                                         viewModel.generatePartyStatementPdf(party.id) { pdf ->
-                                            viewModel.pdfGenerator.printPdfFile(context, pdf, "Len den Statement - ${party.name}")
+                                            viewModel.pdfGenerator.printPdfFile(context, pdf, "Apna Hisaab Statement - ${party.name}")
                                         }
                                     }
                                 )

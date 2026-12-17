@@ -96,7 +96,7 @@ class PdfReportGenerator(private val context: Context) {
         // Header banner
         fillPaint.color = primaryColor
         canvas.drawRect(0f, 0f, PAGE_WIDTH.toFloat(), 86f, fillPaint)
-        canvas.drawText(settings.businessName.ifBlank { "Len den Business" }, MARGIN, 36f, titlePaint)
+        canvas.drawText(settings.businessName.ifBlank { "Apna Hisaab Business" }, MARGIN, 36f, titlePaint)
         val bizSub = buildList {
             if (settings.businessPhone.isNotBlank()) add("Ph: ${settings.businessPhone}")
             if (settings.businessGstin.isNotBlank()) add("GSTIN: ${settings.businessGstin}")
@@ -300,7 +300,7 @@ class PdfReportGenerator(private val context: Context) {
         // Banner
         fillPaint.color = primaryColor
         canvas.drawRect(0f, 0f, PAGE_WIDTH.toFloat(), 88f, fillPaint)
-        canvas.drawText(settings.businessName.ifBlank { "Len den Business" }, MARGIN, 34f, titlePaint)
+        canvas.drawText(settings.businessName.ifBlank { "Apna Hisaab Business" }, MARGIN, 34f, titlePaint)
         val invoiceTitle = if (invoice.isGst) "TAX INVOICE (GST)" else "INVOICE / BILL"
         val rightTitle = Paint(titlePaint).apply { textAlign = Paint.Align.RIGHT; textSize = 14f }
         canvas.drawText(invoiceTitle, PAGE_WIDTH - MARGIN, 34f, rightTitle)
@@ -501,7 +501,7 @@ class PdfReportGenerator(private val context: Context) {
         doc.finishPage(page)
 
         val dir = File(context.cacheDir, "reports").apply { mkdirs() }
-        val file = File(dir, "LenDen_Report_${DateUtils.formatFileTimestamp()}.pdf")
+        val file = File(dir, "ApnaHisaab_Report_${DateUtils.formatFileTimestamp()}.pdf")
         FileOutputStream(file).use { doc.writeTo(it) }
         doc.close()
         return file
@@ -552,7 +552,7 @@ class PdfReportGenerator(private val context: Context) {
     }
 
     private fun drawPageFooter(canvas: Canvas, pageNumber: Int, mutedPaint: Paint) {
-        canvas.drawText("Len den — Your Business. Your Ledger. Your Data. (Offline & Ad-Free)", MARGIN, PAGE_HEIGHT - 22f, mutedPaint)
+        canvas.drawText("Apna Hisaab — Your Business. Your Ledger. Your Data. (Offline & Ad-Free)", MARGIN, PAGE_HEIGHT - 22f, mutedPaint)
         val rightMuted = Paint(mutedPaint).apply { textAlign = Paint.Align.RIGHT }
         canvas.drawText("Page $pageNumber", PAGE_WIDTH - MARGIN, PAGE_HEIGHT - 22f, rightMuted)
     }

@@ -192,7 +192,7 @@ fun UpiQrScreen(
                             color = khataColors.onHero
                         )
                         Text(
-                            "Upload your shop's Paytm, PhonePe, Google Pay, BharatPe, or Bank QR. Len den automatically detects & fills your UPI ID.",
+                            "Upload your shop's Paytm, PhonePe, Google Pay, BharatPe, or Bank QR. Apna Hisaab automatically detects & fills your UPI ID.",
                             style = MaterialTheme.typography.bodySmall,
                             color = khataColors.onHeroMuted
                         )
@@ -331,7 +331,7 @@ fun UpiQrScreen(
                         }
 
                         Text(
-                            settings.businessName.ifBlank { "Len den Merchant" },
+                            settings.businessName.ifBlank { "Apna Hisaab Merchant" },
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -524,7 +524,7 @@ fun UpiQrScreen(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Len den operates 100% offline and does not connect to bank servers. Once you verify payment in your UPI app or bank SMS, record it to the customer ledger below.",
+                        text = "Apna Hisaab operates 100% offline and does not connect to bank servers. Once you verify payment in your UPI app or bank SMS, record it to the customer ledger below.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

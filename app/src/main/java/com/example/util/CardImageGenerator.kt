@@ -230,7 +230,7 @@ object CardImageGenerator {
             alpha = 180
             textSize = 20f
         }
-        canvas.drawText("Digital Visiting Card • Len den", 60f, height - 30f, footerPaint)
+        canvas.drawText("Digital Visiting Card • Apna Hisaab", 60f, height - 30f, footerPaint)
 
         return bitmap
     }
@@ -258,7 +258,7 @@ object CardImageGenerator {
         )
         return try {
             val dir = File(context.cacheDir, "cards").apply { mkdirs() }
-            val file = File(dir, "LenDen_Card_${DateUtils.formatFileTimestamp()}.png")
+            val file = File(dir, "ApnaHisaab_Card_${DateUtils.formatFileTimestamp()}.png")
             FileOutputStream(file).use { out ->
                 bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
             }
@@ -437,7 +437,7 @@ object CardImageGenerator {
             textSize = 22f
             textAlign = Paint.Align.CENTER
         }
-        canvas.drawText("Generated with Len den • 100% Ad-Free Digital Ledger", width / 2f, height - 34f, footerPaint)
+        canvas.drawText("Generated with Apna Hisaab • 100% Ad-Free Digital Ledger", width / 2f, height - 34f, footerPaint)
 
         return bitmap
     }
@@ -462,7 +462,7 @@ object CardImageGenerator {
         return try {
             val dir = File(context.cacheDir, "cards").apply { mkdirs() }
             val safeName = partyName.replace(Regex("[^A-Za-z0-9]"), "_").take(18)
-            val file = File(dir, "LenDen_Balance_${safeName}_${DateUtils.formatFileTimestamp()}.png")
+            val file = File(dir, "ApnaHisaab_Balance_${safeName}_${DateUtils.formatFileTimestamp()}.png")
             FileOutputStream(file).use { out ->
                 bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
             }

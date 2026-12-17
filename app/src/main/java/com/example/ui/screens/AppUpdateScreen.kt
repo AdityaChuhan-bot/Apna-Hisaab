@@ -128,9 +128,9 @@ fun AppUpdateScreen(
     fun launchPackageInstaller(apkFilePath: String) {
         if (!canRequestPackageInstalls()) {
             needsUnknownSourcesGrant = true
-            onEmitMessage("Allow Len den to install updates in Android settings, then tap Install Update")
+            onEmitMessage("Allow Apna Hisaab to install updates in Android settings, then tap Install Update")
             runCatching { context.startActivity(onCreateUnknownSourcesIntent()) }
-                .onFailure { onEmitMessage("Open Android Settings to allow app installs from Len den") }
+                .onFailure { onEmitMessage("Open Android Settings to allow app installs from Apna Hisaab") }
             return
         }
         needsUnknownSourcesGrant = false
@@ -223,7 +223,7 @@ fun AppUpdateScreen(
                                 Text(
                                     text = when {
                                         state.isChecking -> "Checking GitHub Releases…"
-                                        availableRelease != null -> "Len den update available"
+                                        availableRelease != null -> "Apna Hisaab update available"
                                         isUpToDate -> "You're using the latest version."
                                         state.checkResult is UpdateCheckResult.Offline -> "You are offline"
                                         state.checkResult is UpdateCheckResult.RateLimited -> "GitHub API limit reached"
@@ -333,7 +333,7 @@ fun AppUpdateScreen(
                                     )
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        text = "All ledger, customer, report, and backup features keep working 100% offline. Len den will automatically check again once internet returns.",
+                                        text = "All ledger, customer, report, and backup features keep working 100% offline. Apna Hisaab will automatically check again once internet returns.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -638,7 +638,7 @@ fun AppUpdateScreen(
                                                 strokeWidth = 2.5.dp
                                             )
                                             Text(
-                                                text = "Verifying Len den package signature & ID…",
+                                                text = "Verifying Apna Hisaab package signature & ID…",
                                                 style = MaterialTheme.typography.bodyMedium
                                             )
                                         }
@@ -660,9 +660,9 @@ fun AppUpdateScreen(
                                                 )
                                                 Text(
                                                     text = if (needsUnknownSourcesGrant) {
-                                                        "APK verified! Allow Len den to install updates in Android settings, then tap Install Update."
+                                                        "APK verified! Allow Apna Hisaab to install updates in Android settings, then tap Install Update."
                                                     } else {
-                                                        "APK verified for Len den. Tap below to open Android's installer."
+                                                        "APK verified for Apna Hisaab. Tap below to open Android's installer."
                                                     },
                                                     style = MaterialTheme.typography.bodySmall,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -783,7 +783,7 @@ fun AppUpdateScreen(
                                     style = MaterialTheme.typography.titleSmall
                                 )
                                 Text(
-                                    text = "Allow notifications so Len den can alert you once when a newer GitHub release is published.",
+                                    text = "Allow notifications so Apna Hisaab can alert you once when a newer GitHub release is published.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -823,13 +823,13 @@ fun AppUpdateScreen(
                         Spacer(Modifier.width(KhataTokens.SpacingMd))
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(
-                                text = "How Len den Updates Work",
+                                text = "How Apna Hisaab Updates Work",
                                 style = MaterialTheme.typography.titleSmall
                             )
                             Text(
-                                text = "• Notification-only: Len den never downloads or installs updates in the background.\n" +
+                                text = "• Notification-only: Apna Hisaab never downloads or installs updates in the background.\n" +
                                     "• Verified source: Downloads use HTTPS strictly from GitHub Releases for AdityaChuhan-bot/Khatapro.\n" +
-                                    "• Package check: Downloaded APKs are checked against Len den's package ID before Android prompts you to install.\n" +
+                                    "• Package check: Downloaded APKs are checked against Apna Hisaab's package ID before Android prompts you to install.\n" +
                                     "• Offline-first: Internet is only used for update checks; your ledger remains 100% offline.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant

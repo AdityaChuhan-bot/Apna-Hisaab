@@ -152,7 +152,7 @@ internal object OkCreditPdfParser {
         if (rows.isEmpty() || rows.all { it.fullText.isBlank() }) {
             return PdfParseResult(
                 blockingErrorTitle = "No Selectable Text Found in PDF",
-                blockingErrorExplanation = "'$displayName' ($pageCount page(s)) appears to be a scanned image-only PDF without embedded text. Len den never fabricates entries from unreadable images.",
+                blockingErrorExplanation = "'$displayName' ($pageCount page(s)) appears to be a scanned image-only PDF without embedded text. Apna Hisaab never fabricates entries from unreadable images.",
                 remediationSteps = listOf(
                     "Export the digital PDF statement directly from OKCredit (Account Statement / Customer Report / Business Report) rather than taking screenshots.",
                     "Or export as CSV / Excel and select that file here."

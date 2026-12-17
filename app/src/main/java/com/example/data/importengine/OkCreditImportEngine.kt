@@ -24,8 +24,8 @@ import java.util.zip.ZipInputStream
 import kotlin.math.abs
 
 enum class DetectedBackupFormat(val label: String) {
-    KHATAPRO_JSON("Len den Backup (JSON)"),
-    KHATAPRO_ENCRYPTED("Len den Encrypted Backup (AES-256-GCM)"),
+    KHATAPRO_JSON("Apna Hisaab Backup (JSON)"),
+    KHATAPRO_ENCRYPTED("Apna Hisaab Encrypted Backup (AES-256-GCM)"),
     OKCREDIT_OR_LEDGER_JSON("JSON Ledger / OKCredit Export"),
     OKCREDIT_OR_LEDGER_CSV("CSV Ledger / Statement Export"),
     OKCREDIT_OR_LEDGER_PDF("PDF Ledger / OKCredit Statement"),
@@ -384,7 +384,7 @@ class OkCreditImportEngine(
                 warnings = listOf("Binary/encrypted signature detected (header bytes: $hexPreview)."),
                 unsupportedFields = emptyList(),
                 blockingErrorTitle = "Encrypted or Proprietary Backup Format",
-                blockingErrorExplanation = "This file appears to be encrypted (e.g., SQLCipher, Android backup .ab, or proprietary OKCredit cloud archive) with header $hexPreview. Len den cannot decrypt proprietary third-party files without their decryption key and will never fabricate records.",
+                blockingErrorExplanation = "This file appears to be encrypted (e.g., SQLCipher, Android backup .ab, or proprietary OKCredit cloud archive) with header $hexPreview. Apna Hisaab cannot decrypt proprietary third-party files without their decryption key and will never fabricate records.",
                 remediationSteps = listOf(
                     "Open OKCredit -> Account / Profile -> Account Statement or Business Report.",
                     "Export your customer/supplier ledger as CSV, Excel (Save as CSV), or unencrypted JSON/ZIP.",
@@ -403,14 +403,14 @@ class OkCreditImportEngine(
                     fileName = displayName,
                     fileSizeBytes = size,
                     detectedFormat = DetectedBackupFormat.KHATAPRO_ENCRYPTED,
-                    detectedCategories = listOf("Encrypted Len den Archive"),
+                    detectedCategories = listOf("Encrypted Apna Hisaab Archive"),
                     parties = emptyList(),
                     transactions = emptyList(),
                     warnings = listOf("Passphrase required to unlock AES-256-GCM backup."),
                     unsupportedFields = emptyList(),
                     requiresPassphrase = true,
                     blockingErrorTitle = "Passphrase Required",
-                    blockingErrorExplanation = "Enter your backup passphrase to decrypt and preview this Len den backup."
+                    blockingErrorExplanation = "Enter your backup passphrase to decrypt and preview this Apna Hisaab backup."
                 )
             }
             return try {
@@ -446,7 +446,7 @@ class OkCreditImportEngine(
         return corruptedReport(
             displayName,
             size,
-            "Unrecognized file format. Supported formats: ZIP, JSON, CSV, unencrypted SQLite (.db), and Len den backups."
+            "Unrecognized file format. Supported formats: ZIP, JSON, CSV, unencrypted SQLite (.db), and Apna Hisaab backups."
         )
     }
 
@@ -517,7 +517,7 @@ class OkCreditImportEngine(
                 unsupportedFields = unsupportedFields.toList(),
                 blockingErrorTitle = if (encryptedEntriesFound) "Encrypted Files Inside ZIP Archive" else "No Ledger Records Found in ZIP",
                 blockingErrorExplanation = if (encryptedEntriesFound) {
-                    "This ZIP contains encrypted or proprietary database files that require OKCredit's private key to decode. Len den cannot decrypt third-party encrypted archives."
+                    "This ZIP contains encrypted or proprietary database files that require OKCredit's private key to decode. Apna Hisaab cannot decrypt third-party encrypted archives."
                 } else {
                     "The ZIP archive did not contain recognizable customer or transaction data in JSON, CSV, or SQLite format."
                 },

@@ -176,7 +176,7 @@ object UpiAndQrUtils {
             .scheme("upi")
             .authority("pay")
             .appendQueryParameter("pa", merchantUpiId.trim())
-            .appendQueryParameter("pn", merchantName.ifBlank { "Len den Merchant" }.trim())
+            .appendQueryParameter("pn", merchantName.ifBlank { "Apna Hisaab Merchant" }.trim())
             .appendQueryParameter("cu", "INR")
 
         if (amountPaise != null && amountPaise > 0L) {

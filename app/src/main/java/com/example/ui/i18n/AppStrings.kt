@@ -71,7 +71,7 @@ data class KhataStrings(
 
 fun stringsFor(language: AppLanguage): KhataStrings = when (language) {
     AppLanguage.ENGLISH -> KhataStrings(
-        appName = "Len den",
+        appName = "Apna Hisaab",
         tagline = "Your Business. Your Ledger. Your Data.",
         navHome = "Home",
         navCustomers = "Customers",
@@ -127,7 +127,7 @@ fun stringsFor(language: AppLanguage): KhataStrings = when (language) {
     )
 
     AppLanguage.HINDI -> KhataStrings(
-        appName = "Len den",
+        appName = "Apna Hisaab",
         tagline = "आपका व्यापार। आपका खाता। आपका डेटा।",
         navHome = "होम",
         navCustomers = "ग्राहक",
@@ -183,7 +183,7 @@ fun stringsFor(language: AppLanguage): KhataStrings = when (language) {
     )
 
     AppLanguage.HINGLISH -> KhataStrings(
-        appName = "Len den",
+        appName = "Apna Hisaab",
         tagline = "Aapka Business. Aapka Khata. Aapka Data.",
         navHome = "Home",
         navCustomers = "Customers",

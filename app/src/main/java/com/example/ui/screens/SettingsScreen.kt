@@ -861,7 +861,7 @@ fun SettingsScreen(
             modifier = Modifier.springScaleEntrance(),
             onDismissRequest = { showDisablePinConfirm = false },
             title = { Text("Disable App Lock PIN?") },
-            text = { Text("Anyone with access to this phone will be able to open Len den without entering a PIN.") },
+            text = { Text("Anyone with access to this phone will be able to open Apna Hisaab without entering a PIN.") },
             confirmButton = {
                 Button(
                     onClick = {

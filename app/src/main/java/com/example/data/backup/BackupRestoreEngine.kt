@@ -242,8 +242,8 @@ class BackupRestoreEngine(
 
     suspend fun createLocalBackupFile(isAuto: Boolean = false, passphrase: String? = null): File {
         val dir = File(context.filesDir, if (isAuto) AUTO_BACKUP_DIR else MANUAL_BACKUP_DIR).apply { mkdirs() }
-        val ext = if (!passphrase.isNullOrBlank()) "lenden.enc" else "lenden.json"
-        val prefix = if (isAuto) "auto_backup" else "lenden_backup"
+        val ext = if (!passphrase.isNullOrBlank()) "apnahisaab.enc" else "apnahisaab.json"
+        val prefix = if (isAuto) "auto_backup" else "apnahisaab_backup"
         val file = File(dir, "${prefix}_${DateUtils.formatFileTimestamp()}.$ext")
         file.writeText(createBackupPayload(passphrase), Charsets.UTF_8)
         if (isAuto) {
@@ -278,7 +278,7 @@ class BackupRestoreEngine(
         return try {
             val root = JSONObject(plainJson)
             if (root.optString("format") != "khatapro_backup") {
-                return BackupVerificationResult(false, 0, 0L, 0, 0, 0, 0, false, encrypted, "File is not a Len den backup archive.")
+                return BackupVerificationResult(false, 0, 0L, 0, 0, 0, 0, false, encrypted, "File is not an Apna Hisaab backup archive.")
             }
             val version = root.optInt("schemaVersion", 0)
             val exportedAt = root.optLong("exportedAt", 0L)
@@ -599,7 +599,7 @@ class BackupRestoreEngine(
             )
         }
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val file = File(dir, "LenDen_Ledger_${DateUtils.formatFileTimestamp()}.csv")
+        val file = File(dir, "ApnaHisaab_Ledger_${DateUtils.formatFileTimestamp()}.csv")
         file.writeText(sb.toString(), Charsets.UTF_8)
         return file
     }
@@ -631,7 +631,7 @@ class BackupRestoreEngine(
             )
         }
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-        val file = File(dir, "LenDen_Cashbook_${DateUtils.formatFileTimestamp()}.csv")
+        val file = File(dir, "ApnaHisaab_Cashbook_${DateUtils.formatFileTimestamp()}.csv")
         file.writeText(sb.toString(), Charsets.UTF_8)
         return file
     }
