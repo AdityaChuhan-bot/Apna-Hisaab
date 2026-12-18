@@ -215,7 +215,6 @@ fun LiquidGlassBackdrop(
  * Consistent secondary-screen Liquid Glass TopAppBar with zero double status-bar insets,
  * translucent frosted fill (solid fallback on API < 31), specular top rim, and hairline divider.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun KhataTopAppBar(
     title: String,
@@ -225,77 +224,14 @@ fun KhataTopAppBar(
     backTestTag: String? = null,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
-    val khataColors = LocalKhataColors.current
-    val barColor = khataColors.effectiveGlassBarSurface
-
-    Column(
+    com.example.ui.components.glass.GlassToolbar(
+        title = title,
+        onBack = onBack,
+        subtitle = subtitle,
+        actions = actions,
+        backTestTag = backTestTag,
         modifier = modifier
-            .fillMaxWidth()
-            .background(barColor)
-            .drawBehind {
-                drawLine(
-                    color = khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.16f else 0.55f),
-                    start = Offset(0f, 0.5f),
-                    end = Offset(size.width, 0.5f),
-                    strokeWidth = 1.dp.toPx()
-                )
-            }
-    ) {
-        TopAppBar(
-            windowInsets = WindowInsets(0, 0, 0, 0),
-            title = {
-                Column(verticalArrangement = Arrangement.Center) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (!subtitle.isNullOrBlank()) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-            },
-            navigationIcon = {
-                if (onBack != null) {
-                    IconButton(
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onBack()
-                        },
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .then(
-                                if (backTestTag != null) Modifier.testTag(backTestTag) else Modifier
-                            )
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            },
-            actions = actions,
-            colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = Color.Transparent,
-                scrolledContainerColor = Color.Transparent
-            )
-        )
-        HorizontalDivider(
-            thickness = KhataTokens.DividerThickness,
-            color = khataColors.glassBorderBottom.copy(alpha = if (khataColors.isDark) 0.5f else 0.35f)
-        )
-    }
+    )
 }
 
 /**
@@ -357,84 +293,13 @@ fun GlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val khataColors = LocalKhataColors.current
-    val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
-    val borderBrush = remember(khataColors.glassBorderTop, khataColors.glassBorderBottom) {
-        Brush.linearGradient(
-            colors = listOf(khataColors.glassBorderTop, khataColors.glassBorderBottom),
-            start = Offset.Zero,
-            end = Offset(600f, 600f)
-        )
-    }
-    val border = remember(borderBrush) {
-        BorderStroke(KhataTokens.CardBorderWidth, borderBrush)
-    }
-    val innerRefractionModifier = Modifier.drawWithCache {
-        val topAlpha = if (khataColors.isDark) 0.14f else 0.50f
-        val rimAlpha = if (khataColors.isDark) 0.32f else 0.85f
-        val sheenBrush = Brush.linearGradient(
-            colors = listOf(
-                khataColors.glassHighlightTop.copy(alpha = topAlpha),
-                Color.Transparent,
-                khataColors.glassHighlightBottom
-            ),
-            start = Offset.Zero,
-            end = Offset(size.width * 0.75f, size.height)
-        )
-        val rimBrush = Brush.horizontalGradient(
-            colors = listOf(
-                Color.Transparent,
-                khataColors.glassHighlightTop.copy(alpha = rimAlpha),
-                Color.Transparent
-            )
-        )
-        val strokePx = 1.dp.toPx()
-        val rimStart = Offset(size.width * 0.08f, strokePx)
-        val rimEnd = Offset(size.width * 0.92f, strokePx)
-
-        onDrawBehind {
-            drawRect(brush = sheenBrush)
-            drawLine(
-                brush = rimBrush,
-                start = rimStart,
-                end = rimEnd,
-                strokeWidth = strokePx
-            )
-        }
-    }
-
-    if (onClick != null) {
-        val interactionSource = remember { MutableInteractionSource() }
-        Surface(
-            onClick = onClick,
-            interactionSource = interactionSource,
-            modifier = modifier.pressScale(interactionSource),
-            shape = shape,
-            color = khataColors.effectiveGlassCardSurface,
-            border = border,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
-        ) {
-            Column(
-                modifier = innerRefractionModifier.padding(contentPadding),
-                content = content
-            )
-        }
-    } else {
-        Surface(
-            modifier = modifier,
-            shape = shape,
-            color = khataColors.effectiveGlassCardSurface,
-            border = border,
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
-        ) {
-            Column(
-                modifier = innerRefractionModifier.padding(contentPadding),
-                content = content
-            )
-        }
-    }
+    com.example.ui.components.glass.GlassCard(
+        modifier = modifier,
+        cornerRadius = cornerRadius,
+        contentPadding = contentPadding,
+        onClick = onClick,
+        content = content
+    )
 }
 
 /**
@@ -910,52 +775,11 @@ fun KhataSearchField(
     placeholder: String,
     modifier: Modifier = Modifier
 ) {
-    val khataColors = LocalKhataColors.current
-    OutlinedTextField(
-        value = query,
-        onValueChange = onQueryChange,
-        placeholder = {
-            Text(
-                text = placeholder,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        },
-        leadingIcon = {
-            Icon(
-                imageVector = Icons.Default.Search,
-                contentDescription = "Search",
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(KhataTokens.IconMd)
-            )
-        },
-        trailingIcon = if (query.isNotEmpty()) {
-            {
-                IconButton(
-                    onClick = { onQueryChange("") },
-                    modifier = Modifier.minimumInteractiveComponentSize()
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Close,
-                        contentDescription = "Clear search",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        } else null,
-        singleLine = true,
-        textStyle = MaterialTheme.typography.bodyMedium,
-        shape = RoundedCornerShape(KhataTokens.ControlRadius),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = khataColors.effectiveGlassCardSurface,
-            unfocusedContainerColor = khataColors.effectiveGlassCardSurface,
-            unfocusedBorderColor = khataColors.glassBorderBottom,
-            focusedBorderColor = MaterialTheme.colorScheme.primary
-        ),
-        modifier = modifier.fillMaxWidth()
+    com.example.ui.components.glass.GlassSearchBar(
+        query = query,
+        onQueryChange = onQueryChange,
+        placeholder = placeholder,
+        modifier = modifier
     )
 }
 
@@ -1290,23 +1114,12 @@ fun StatusPill(
     containerColor: Color,
     modifier: Modifier = Modifier
 ) {
-    Surface(
-        modifier = modifier,
-        color = containerColor,
-        shape = RoundedCornerShape(KhataTokens.BadgeRadius)
-    ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(
-                horizontal = KhataTokens.SpacingSm,
-                vertical = KhataTokens.SpacingXs
-            )
-        )
-    }
+    com.example.ui.components.glass.GlassBadge(
+        text = text,
+        color = color,
+        containerColor = containerColor,
+        modifier = modifier
+    )
 }
 
 /**

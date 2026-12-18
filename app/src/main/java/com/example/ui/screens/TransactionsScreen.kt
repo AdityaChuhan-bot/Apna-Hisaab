@@ -56,6 +56,8 @@ import com.example.ui.components.LocalBottomBarScrollConnection
 import com.example.ui.components.StatusPill
 import com.example.ui.components.SummaryMetricStrip
 import com.example.ui.components.TransactionRowContent
+import com.example.ui.components.glass.GlassTabBar
+import com.example.ui.components.glass.GlassTabItem
 import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataTokens
@@ -182,22 +184,15 @@ fun TransactionsScreen(
             }
             Spacer(Modifier.height(KhataTokens.SpacingMd))
 
-            SingleChoiceSegmentedButtonRow(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .staggeredReveal(1)
-            ) {
-                SegmentedButton(
-                    selected = !showAuditTrail,
-                    onClick = { showAuditTrail = false },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2)
-                ) { Text("Ledger (${transactions.size})") }
-                SegmentedButton(
-                    selected = showAuditTrail,
-                    onClick = { showAuditTrail = true },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2)
-                ) { Text("Audit Trail (${auditLogs.size})") }
-            }
+            GlassTabBar(
+                tabs = listOf(
+                    GlassTabItem("Ledger (${transactions.size})"),
+                    GlassTabItem("Audit Trail (${auditLogs.size})")
+                ),
+                selectedIndex = if (showAuditTrail) 1 else 0,
+                onSelect = { idx -> showAuditTrail = idx == 1 },
+                modifier = Modifier.staggeredReveal(1)
+            )
 
             Spacer(Modifier.height(KhataTokens.SpacingMd))
 
@@ -314,7 +309,7 @@ fun TransactionsScreen(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .nestedScroll(bottomBarScrollConnection),
-                                    contentPadding = PaddingValues(top = KhataTokens.SpacingXxs, bottom = 104.dp),
+                                    contentPadding = PaddingValues(top = KhataTokens.SpacingXxs, bottom = 112.dp),
                                     verticalArrangement = Arrangement.spacedBy(KhataTokens.ItemSpacing)
                                 ) {
                                     groupedByDay.forEach { (dayKey, dateLabel, dayItems) ->
@@ -382,7 +377,7 @@ fun TransactionsScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .nestedScroll(bottomBarScrollConnection),
-                                contentPadding = PaddingValues(top = KhataTokens.SpacingXxs, bottom = 104.dp),
+                                contentPadding = PaddingValues(top = KhataTokens.SpacingXxs, bottom = 112.dp),
                                 verticalArrangement = Arrangement.spacedBy(KhataTokens.ItemSpacing)
                             ) {
                                 itemsIndexed(

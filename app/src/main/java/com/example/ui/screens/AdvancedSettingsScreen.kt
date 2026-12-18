@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,17 +33,13 @@ import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TableView
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -75,12 +70,14 @@ import com.example.ui.components.KhataPullToRefreshBox
 import com.example.ui.components.KhataTopAppBar
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
+import com.example.ui.components.glass.GlassButton
+import com.example.ui.components.glass.GlassButtonVariant
+import com.example.ui.components.glass.GlassDialog
+import com.example.ui.components.glass.GlassSwitch
 import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataTokens
 import com.example.ui.theme.LocalKhataColors
-import com.example.ui.theme.pressScale
-import com.example.ui.theme.springScaleEntrance
 import com.example.ui.theme.springScrollReveal
 import com.example.ui.theme.staggeredReveal
 import com.example.util.CommunicationUtils
@@ -373,7 +370,7 @@ fun AdvancedSettingsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Switch(
+                            GlassSwitch(
                                 checked = settings.autoBackupEnabled,
                                 onCheckedChange = onSetAutoBackupEnabled,
                                 modifier = Modifier.testTag("settings_autobackup_switch")
@@ -384,64 +381,51 @@ fun AdvancedSettingsScreen(
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Spacer(Modifier.height(12.dp))
 
-                        val backupInteraction = remember { MutableInteractionSource() }
-                        val restoreInteraction = remember { MutableInteractionSource() }
-                        val csvInteraction = remember { MutableInteractionSource() }
                         Row(horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpaceSm), modifier = Modifier.fillMaxWidth()) {
-                            Button(
+                            GlassButton(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     showCreateBackupDialog = true
                                 },
-                                interactionSource = backupInteraction,
-                                shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                                variant = GlassButtonVariant.PRIMARY,
+                                leadingIcon = Icons.Outlined.Backup,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(KhataTokens.ButtonHeight)
-                                    .pressScale(backupInteraction)
                                     .testTag("settings_create_backup_button")
                             ) {
-                                Icon(Icons.Outlined.Backup, contentDescription = null, modifier = Modifier.size(KhataTokens.IconSizeSm))
-                                Spacer(Modifier.width(6.dp))
                                 Text("Backup Now")
                             }
-                            OutlinedButton(
+                            GlassButton(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     restoreDocLauncher.launch(arrayOf("application/json", "*/*"))
                                 },
-                                interactionSource = restoreInteraction,
-                                shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                                variant = GlassButtonVariant.OUTLINE,
+                                leadingIcon = Icons.Outlined.Restore,
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(KhataTokens.ButtonHeight)
-                                    .pressScale(restoreInteraction)
                                     .testTag("settings_restore_backup_button")
                             ) {
-                                Icon(Icons.Outlined.Restore, contentDescription = null, modifier = Modifier.size(KhataTokens.IconSizeSm))
-                                Spacer(Modifier.width(6.dp))
                                 Text("Restore File")
                             }
                         }
 
                         Spacer(Modifier.height(KhataTokens.SpaceSm))
-                        OutlinedButton(
+                        GlassButton(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 onExportCsv { file ->
                                     CommunicationUtils.shareFile(context, file, "text/csv", "Export Apna Hisaab Ledger CSV")
                                 }
                             },
-                            interactionSource = csvInteraction,
-                            shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                            variant = GlassButtonVariant.TINTED,
+                            leadingIcon = Icons.Outlined.TableView,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(KhataTokens.ButtonHeight)
-                                .pressScale(csvInteraction)
                                 .testTag("settings_export_csv_button")
                         ) {
-                            Icon(Icons.Outlined.TableView, contentDescription = null, modifier = Modifier.size(KhataTokens.IconSizeSm))
-                            Spacer(Modifier.width(KhataTokens.SpaceSm))
                             Text("Export Full Ledger as CSV")
                         }
 
@@ -541,9 +525,8 @@ fun AdvancedSettingsScreen(
         var passphrase by remember { mutableStateOf("") }
         var passError by remember { mutableStateOf<String?>(null) }
 
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showCreateBackupDialog = false },
-            modifier = Modifier.springScaleEntrance(),
             title = { Text("Create Full Ledger Backup") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -557,7 +540,7 @@ fun AdvancedSettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text("Encrypt with AES-256-GCM", style = MaterialTheme.typography.bodyMedium)
-                        Switch(checked = encrypt, onCheckedChange = { encrypt = it })
+                        GlassSwitch(checked = encrypt, onCheckedChange = { encrypt = it })
                     }
                     if (encrypt) {
                         OutlinedTextField(
@@ -576,27 +559,35 @@ fun AdvancedSettingsScreen(
             },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        if (encrypt && passphrase.length < 6) {
-                            passError = "Enter at least 6 characters"
-                            return@OutlinedButton
+                    GlassButton(
+                        variant = GlassButtonVariant.OUTLINE,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        onClick = {
+                            if (encrypt && passphrase.length < 6) {
+                                passError = "Enter at least 6 characters"
+                                return@GlassButton
+                            }
+                            val pass = if (encrypt) passphrase else null
+                            showCreateBackupDialog = false
+                            onCreateLocalBackup(pass) {}
                         }
-                        val pass = if (encrypt) passphrase else null
-                        showCreateBackupDialog = false
-                        onCreateLocalBackup(pass) {}
-                    }) {
+                    ) {
                         Text("Save Local")
                     }
-                    Button(onClick = {
-                        if (encrypt && passphrase.length < 6) {
-                            passError = "Enter at least 6 characters"
-                            return@Button
+                    GlassButton(
+                        variant = GlassButtonVariant.PRIMARY,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        onClick = {
+                            if (encrypt && passphrase.length < 6) {
+                                passError = "Enter at least 6 characters"
+                                return@GlassButton
+                            }
+                            pendingExportPassphrase = if (encrypt) passphrase else null
+                            showCreateBackupDialog = false
+                            val ext = if (encrypt) "apnahisaab.enc.json" else "apnahisaab.json"
+                            exportDocLauncher.launch("ApnaHisaab_Backup_${System.currentTimeMillis()}.$ext")
                         }
-                        pendingExportPassphrase = if (encrypt) passphrase else null
-                        showCreateBackupDialog = false
-                        val ext = if (encrypt) "apnahisaab.enc.json" else "apnahisaab.json"
-                        exportDocLauncher.launch("ApnaHisaab_Backup_${System.currentTimeMillis()}.$ext")
-                    }) {
+                    ) {
                         Text("Export File")
                     }
                 }
@@ -611,12 +602,11 @@ fun AdvancedSettingsScreen(
     val restoreRaw = pendingRestoreRawText
     val restoreCheck = pendingRestoreVerification
     if (restoreRaw != null && restoreCheck != null) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = {
                 pendingRestoreRawText = null
                 pendingRestoreVerification = null
             },
-            modifier = Modifier.springScaleEntrance(),
             title = { Text("Verify & Restore Backup") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -633,7 +623,8 @@ fun AdvancedSettingsScreen(
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth()
                         )
-                        Button(
+                        GlassButton(
+                            variant = GlassButtonVariant.PRIMARY,
                             onClick = {
                                 pendingRestoreVerification = onVerifyBackupText(restoreRaw, pendingRestorePassphrase)
                             },
@@ -669,7 +660,8 @@ fun AdvancedSettingsScreen(
             },
             confirmButton = {
                 if (restoreCheck.isValid) {
-                    Button(
+                    GlassButton(
+                        variant = GlassButtonVariant.PRIMARY,
                         onClick = {
                             val pass = if (restoreCheck.isEncrypted) pendingRestorePassphrase else null
                             onRestoreBackupPayload(restoreRaw, pass) {
@@ -705,9 +697,8 @@ fun AdvancedSettingsScreen(
                 settings.customReceiptTemplate.ifBlank { CommunicationUtils.defaultReceiptTemplate(settings.language) }
             )
         }
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showTemplatesDialog = false },
-            modifier = Modifier.springScaleEntrance(),
             title = { Text("Message Templates") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -731,10 +722,13 @@ fun AdvancedSettingsScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    onUpdateTemplates(remTemplate.trim(), recTemplate.trim())
-                    showTemplatesDialog = false
-                }) {
+                GlassButton(
+                    variant = GlassButtonVariant.PRIMARY,
+                    onClick = {
+                        onUpdateTemplates(remTemplate.trim(), recTemplate.trim())
+                        showTemplatesDialog = false
+                    }
+                ) {
                     Text(strings.save)
                 }
             },

@@ -150,3 +150,20 @@ val LightGlassSurface = GlassCardSurfaceLight
 val LightGlassBorder = LightCardBorder
 val DarkGlassSurface = GlassCardSurfaceDark
 val DarkGlassBorder = DarkCardBorder
+
+// Liquid Glass Interactive Controls, Floating Dock & Caustic Rim Tokens
+val GlassPillIndicatorLight = Color(0xE8FFFFFF)
+val GlassPillIndicatorBorderLight = Color(0xFFFFFFFF)
+val GlassPillTrackLight = Color(0xA6E4E9F1)
+val GlassSwitchTrackOffLight = Color(0xB8CFD8E6)
+val GlassThumbLight = Color(0xFFFFFFFF)
+val GlassFabSurfaceLight = Color(0xE80F1F3D)
+val GlassFabBorderLight = Color(0x70FFFFFF)
+
+val GlassPillIndicatorDark = Color(0xD623334D)
+val GlassPillIndicatorBorderDark = Color(0x66DCE9FC)
+val GlassPillTrackDark = Color(0x9E101928)
+val GlassSwitchTrackOffDark = Color(0xB825344B)
+val GlassThumbDark = Color(0xFFF1F5FA)
+val GlassFabSurfaceDark = Color(0xE61F3B6D)
+val GlassFabBorderDark = Color(0x75DCE9FC)

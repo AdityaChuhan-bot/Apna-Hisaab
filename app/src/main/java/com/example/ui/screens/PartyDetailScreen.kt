@@ -108,13 +108,21 @@ import com.example.ui.components.EmptyStateView
 import com.example.ui.components.KhataPullToRefreshBox
 import com.example.ui.components.PartyAvatar
 import com.example.ui.components.StatusPill
+import com.example.ui.components.glass.GlassBadge
+import com.example.ui.components.glass.GlassButton
+import com.example.ui.components.glass.GlassButtonVariant
+import com.example.ui.components.glass.GlassDialog
+import com.example.ui.components.glass.GlassDropdownMenu
+import com.example.ui.components.glass.GlassDropdownMenuItem
+import com.example.ui.components.glass.GlassIconButton
+import com.example.ui.components.glass.GlassToolbar
+import com.example.ui.components.glass.liquidGlassRefraction
 import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataNumericTypography
 import com.example.ui.theme.KhataTokens
 import com.example.ui.theme.LocalKhataColors
 import com.example.ui.theme.pressScale
-import com.example.ui.theme.springScaleEntrance
 import com.example.ui.theme.springScrollReveal
 import com.example.ui.viewmodel.KhataProViewModel
 import com.example.util.CardImageGenerator
@@ -230,150 +238,127 @@ fun PartyDetailScreen(
         containerColor = Color.Transparent,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            Column {
-                TopAppBar(
-                    windowInsets = WindowInsets(0, 0, 0, 0),
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = khataColors.effectiveGlassBarSurface,
-                        titleContentColor = MaterialTheme.colorScheme.onSurface
-                    ),
-                    navigationIcon = {
-                        IconButton(
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onBack()
-                            },
-                            modifier = Modifier
-                                .minimumInteractiveComponentSize()
-                                .testTag("party_detail_back")
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                        }
-                    },
-                    title = {
-                        if (party != null) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                PartyAvatar(
-                                    name = party.name,
-                                    imagePath = party.profileImagePath,
-                                    size = 34.dp,
-                                    isSupplier = party.type == PartyType.SUPPLIER.name
+            GlassToolbar(
+                title = party?.name ?: "Account",
+                onBack = onBack,
+                backTestTag = "party_detail_back",
+                titleContent = {
+                    if (party != null) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            PartyAvatar(
+                                name = party.name,
+                                imagePath = party.profileImagePath,
+                                size = 34.dp,
+                                isSupplier = party.type == PartyType.SUPPLIER.name
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = party.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
-                                Spacer(Modifier.width(10.dp))
-                                Column {
-                                    Text(
-                                        text = party.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = listOfNotNull(
-                                            party.phone.takeIf { it.isNotBlank() },
-                                            party.category.takeIf { it.isNotBlank() }
-                                        ).joinToString(" • ").ifBlank { party.type },
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
+                                Text(
+                                    text = listOfNotNull(
+                                        party.phone.takeIf { it.isNotBlank() },
+                                        party.category.takeIf { it.isNotBlank() }
+                                    ).joinToString(" • ").ifBlank { party.type },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                        } else {
-                            Text("Account", style = MaterialTheme.typography.titleMedium)
                         }
-                    },
-                    actions = {
-                        if (party != null) {
-                            if (party.phone.isNotBlank()) {
-                                IconButton(
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        val opened = CommunicationUtils.openDialer(context, party.phone)
-                                        if (!opened) viewModel.emitMessage("Could not open dialer")
-                                    },
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("party_call_button")
-                                ) {
-                                    Icon(
-                                        Icons.Outlined.Call,
-                                        contentDescription = "Call ${party.name}",
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                            Box {
-                                IconButton(
-                                    onClick = { menuExpanded = true },
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("party_more_options_button")
-                                ) {
-                                    Icon(Icons.Default.MoreVert, contentDescription = "Account options")
-                                }
-                                DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(
-                                                text = if (currentNetBalance == 0L) "Account Settled (₹0)" else "Mark Account Settled (₹0)",
-                                                color = if (currentNetBalance == 0L) {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                } else {
-                                                    khataColors.receivable
-                                                }
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                Icons.Outlined.CheckCircle,
-                                                contentDescription = null,
-                                                tint = if (currentNetBalance == 0L) {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                } else {
-                                                    khataColors.receivable
-                                                }
-                                            )
-                                        },
-                                        enabled = currentNetBalance != 0L,
-                                        onClick = {
-                                            menuExpanded = false
-                                            showSettleConfirm = true
-                                        },
-                                        modifier = Modifier.testTag("menu_settle_account")
-                                    )
-                                    HorizontalDivider()
-                                    DropdownMenuItem(
-                                        text = { Text("Edit Profile / Opening Balance") },
-                                        onClick = { menuExpanded = false; showEditPartyDialog = true }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(if (party.isArchived) "Restore Account" else "Archive Account") },
-                                        onClick = {
-                                            menuExpanded = false
-                                            viewModel.setPartyArchived(party.id, !party.isArchived)
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Export CSV Ledger") },
-                                        onClick = {
-                                            menuExpanded = false
-                                            viewModel.exportCsv(partyId = party.id) { file ->
-                                                CommunicationUtils.shareFile(context, file, "text/csv", "Share Ledger CSV")
+                    } else {
+                        Text("Account", style = MaterialTheme.typography.titleMedium)
+                    }
+                },
+                actions = {
+                    if (party != null) {
+                        if (party.phone.isNotBlank()) {
+                            GlassIconButton(
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    val opened = CommunicationUtils.openDialer(context, party.phone)
+                                    if (!opened) viewModel.emitMessage("Could not open dialer")
+                                },
+                                icon = Icons.Outlined.Call,
+                                contentDescription = "Call ${party.name}",
+                                contentColor = MaterialTheme.colorScheme.primary,
+                                visualSize = 38.dp,
+                                modifier = Modifier.testTag("party_call_button")
+                            )
+                        }
+                        Box {
+                            GlassIconButton(
+                                onClick = { menuExpanded = true },
+                                icon = Icons.Default.MoreVert,
+                                contentDescription = "Account options",
+                                visualSize = 38.dp,
+                                modifier = Modifier.testTag("party_more_options_button")
+                            )
+                            GlassDropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                                GlassDropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = if (currentNetBalance == 0L) "Account Settled (₹0)" else "Mark Account Settled (₹0)",
+                                            color = if (currentNetBalance == 0L) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                khataColors.receivable
                                             }
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            Icons.Outlined.CheckCircle,
+                                            contentDescription = null,
+                                            tint = if (currentNetBalance == 0L) {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
+                                            } else {
+                                                khataColors.receivable
+                                            }
+                                        )
+                                    },
+                                    enabled = currentNetBalance != 0L,
+                                    onClick = {
+                                        menuExpanded = false
+                                        showSettleConfirm = true
+                                    },
+                                    modifier = Modifier.testTag("menu_settle_account")
+                                )
+                                HorizontalDivider(color = khataColors.glassBorderBottom.copy(alpha = 0.4f))
+                                GlassDropdownMenuItem(
+                                    text = { Text("Edit Profile / Opening Balance") },
+                                    onClick = { menuExpanded = false; showEditPartyDialog = true }
+                                )
+                                GlassDropdownMenuItem(
+                                    text = { Text(if (party.isArchived) "Restore Account" else "Archive Account") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        viewModel.setPartyArchived(party.id, !party.isArchived)
+                                    }
+                                )
+                                GlassDropdownMenuItem(
+                                    text = { Text("Export CSV Ledger") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        viewModel.exportCsv(partyId = party.id) { file ->
+                                            CommunicationUtils.shareFile(context, file, "text/csv", "Share Ledger CSV")
                                         }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text("Delete Account", color = MaterialTheme.colorScheme.error) },
-                                        onClick = { menuExpanded = false; showDeleteConfirm = true }
-                                    )
-                                }
+                                    }
+                                )
+                                GlassDropdownMenuItem(
+                                    text = { Text("Delete Account", color = MaterialTheme.colorScheme.error) },
+                                    onClick = { menuExpanded = false; showDeleteConfirm = true }
+                                )
                             }
                         }
                     }
-                )
-                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
-            }
+                }
+            )
         },
         bottomBar = {
             if (party != null) {
@@ -383,55 +368,44 @@ fun PartyDetailScreen(
                     shadowElevation = 0.dp
                 ) {
                     Column {
-                        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                        HorizontalDivider(
+                            thickness = 1.dp,
+                            color = khataColors.glassBorderBottom.copy(alpha = 0.45f)
+                        )
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            val gaveInteraction = remember { MutableInteractionSource() }
-                            val gotInteraction = remember { MutableInteractionSource() }
-                            Button(
+                            GlassButton(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onAddTransaction(party.id, TransactionType.YOU_GAVE)
                                 },
-                                interactionSource = gaveInteraction,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = khataColors.payable,
-                                    contentColor = khataColors.onAction
-                                ),
-                                shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                                variant = GlassButtonVariant.PRIMARY,
+                                containerColor = khataColors.payable,
+                                contentColor = khataColors.onAction,
+                                leadingIcon = Icons.Default.ArrowUpward,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(KhataTokens.ButtonHeight)
-                                    .pressScale(gaveInteraction)
                                     .testTag("party_you_gave_button")
                             ) {
-                                Icon(Icons.Default.ArrowUpward, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(6.dp))
                                 Text("${strings.youGave} ₹", style = MaterialTheme.typography.labelLarge)
                             }
-                            Button(
+                            GlassButton(
                                 onClick = {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onAddTransaction(party.id, TransactionType.YOU_GOT)
                                 },
-                                interactionSource = gotInteraction,
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = khataColors.receivable,
-                                    contentColor = khataColors.onAction
-                                ),
-                                shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                                variant = GlassButtonVariant.PRIMARY,
+                                containerColor = khataColors.receivable,
+                                contentColor = khataColors.onAction,
+                                leadingIcon = Icons.Default.ArrowDownward,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(KhataTokens.ButtonHeight)
-                                    .pressScale(gotInteraction)
                                     .testTag("party_you_got_button")
                             ) {
-                                Icon(Icons.Default.ArrowDownward, contentDescription = null, modifier = Modifier.size(17.dp))
-                                Spacer(Modifier.width(6.dp))
                                 Text("${strings.youGot} ₹", style = MaterialTheme.typography.labelLarge)
                             }
                         }
@@ -613,7 +587,7 @@ fun PartyDetailScreen(
 
             // Quick Action Strip & Optional Due Date / Address Drawer
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = khataColors.effectiveGlassBarSurface,
                 tonalElevation = 0.dp
             ) {
                 Column {
@@ -931,7 +905,14 @@ fun PartyDetailScreen(
                                                 .testTag("ledger_entry_${txn.id}")
                                         ) {
                                             Column(
-                                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                                                modifier = Modifier
+                                                    .liquidGlassRefraction(
+                                                        highlightTop = khataColors.glassHighlightTop.copy(alpha = 0.35f),
+                                                        highlightBottom = Color.Transparent,
+                                                        isDark = khataColors.isDark,
+                                                        rimHighlightFraction = 0.72f
+                                                    )
+                                                    .padding(horizontal = 13.dp, vertical = 10.dp),
                                                 verticalArrangement = Arrangement.spacedBy(5.dp)
                                             ) {
                                                 // Top Row: Direction icon + Rupee Amount + Payment Mode Pill
@@ -1168,9 +1149,8 @@ fun PartyDetailScreen(
             )
         }
 
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { if (!isSettling) showSettleConfirm = false },
-            modifier = Modifier.springScaleEntrance(),
             icon = {
                 Icon(
                     Icons.Outlined.CheckCircle,
@@ -1221,20 +1201,19 @@ fun PartyDetailScreen(
                 }
             },
             confirmButton = {
-                Button(
+                GlassButton(
                     enabled = !isSettling,
                     onClick = {
-                        if (isSettling) return@Button
+                        if (isSettling) return@GlassButton
                         if (autoSmsEnabled) {
                             runWithSmsPermission { granted -> performSettlement(allowDirectSms = granted) }
                         } else {
                             performSettlement(allowDirectSms = false)
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = khataColors.receivable,
-                        contentColor = khataColors.onAction
-                    ),
+                    variant = GlassButtonVariant.PRIMARY,
+                    containerColor = khataColors.receivable,
+                    contentColor = khataColors.onAction,
                     modifier = Modifier.testTag("confirm_settle_account_button")
                 ) {
                     Text(if (isSettling) "Settling..." else "Mark Settled (₹0)")
@@ -1252,9 +1231,8 @@ fun PartyDetailScreen(
     if (showDeleteConfirm && party != null) {
         val hasOutstanding = currentNetBalance != 0L
         val balanceDirection = if (currentNetBalance > 0L) "receivable" else "payable"
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            modifier = Modifier.springScaleEntrance(),
             title = { Text("Delete ${party.name}?") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1279,12 +1257,12 @@ fun PartyDetailScreen(
                 }
             },
             confirmButton = {
-                Button(
+                GlassButton(
                     onClick = {
                         showDeleteConfirm = false
                         viewModel.deleteParty(party.id, onDeleted = onBack)
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    variant = GlassButtonVariant.DANGER,
                     modifier = Modifier.testTag("confirm_delete_party_button")
                 ) { Text("Delete Permanently") }
             },
@@ -1306,9 +1284,8 @@ fun PartyDetailScreen(
     }
 
     if (showReminderPreview && party != null) {
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showReminderPreview = false },
-            modifier = Modifier.springScaleEntrance(),
             title = {
                 Text(if (reminderChannel == "SMS") "Send Direct SMS Reminder" else "Preview WhatsApp Message")
             },
@@ -1344,8 +1321,9 @@ fun PartyDetailScreen(
                 }
             },
             confirmButton = {
-                Button(
+                GlassButton(
                     enabled = reminderDraft.isNotBlank() && (reminderChannel != "SMS" || party.phone.isNotBlank()),
+                    variant = GlassButtonVariant.PRIMARY,
                     onClick = {
                         if (reminderChannel == "SMS") {
                             runWithSmsPermission { granted ->
@@ -1407,9 +1385,8 @@ fun PartyDetailScreen(
     if (showDueDateDialog && party != null) {
         var draftDueMillis by remember(party.nextDueDate) { mutableStateOf(party.nextDueDate) }
         val todayStart = DateUtils.startOfTodayMillis()
-        AlertDialog(
+        GlassDialog(
             onDismissRequest = { showDueDateDialog = false },
-            modifier = Modifier.springScaleEntrance(),
             title = { Text("Collection Due Date") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1448,11 +1425,12 @@ fun PartyDetailScreen(
                 }
             },
             confirmButton = {
-                Button(
+                GlassButton(
                     onClick = {
                         viewModel.updatePartyNextDueDate(party.id, draftDueMillis)
                         showDueDateDialog = false
                     },
+                    variant = GlassButtonVariant.PRIMARY,
                     modifier = Modifier.testTag("save_due_date_btn")
                 ) {
                     Text("Save Date")
@@ -1472,23 +1450,18 @@ private fun PartyActionPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val interactionSource = remember { MutableInteractionSource() }
     val haptic = LocalHapticFeedback.current
-    OutlinedButton(
+    GlassButton(
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
         },
-        interactionSource = interactionSource,
-        shape = RoundedCornerShape(KhataTokens.ControlRadius),
+        variant = GlassButtonVariant.TINTED,
+        leadingIcon = icon,
+        iconContentDescription = label,
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
         modifier = modifier
-            .heightIn(min = 38.dp)
-            .minimumInteractiveComponentSize()
-            .pressScale(interactionSource)
     ) {
-        Icon(icon, contentDescription = label, modifier = Modifier.size(15.dp))
-        Spacer(Modifier.width(5.dp))
         Text(label, style = MaterialTheme.typography.labelMedium)
     }
 }

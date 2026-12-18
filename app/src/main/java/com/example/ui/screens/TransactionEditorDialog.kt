@@ -5,8 +5,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -16,9 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,12 +29,7 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.BottomSheetDefaults
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -47,13 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -68,10 +54,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -88,13 +70,21 @@ import com.example.data.local.entity.TransactionEntity
 import com.example.data.local.entity.TransactionType
 import com.example.data.repository.SaveTransactionResult
 import com.example.ui.components.DatePickerField
+import com.example.ui.components.glass.GlassBottomSheet
+import com.example.ui.components.glass.GlassButton
+import com.example.ui.components.glass.GlassButtonVariant
+import com.example.ui.components.glass.GlassCard
+import com.example.ui.components.glass.GlassDialog
+import com.example.ui.components.glass.GlassDropdownMenuItem
+import com.example.ui.components.glass.GlassIconButton
+import com.example.ui.components.glass.GlassSurfaceTier
+import com.example.ui.components.glass.GlassTabBar
+import com.example.ui.components.glass.GlassTabItem
 import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataTokens
 import com.example.ui.theme.LocalAnimationPreferences
 import com.example.ui.theme.LocalKhataColors
-import com.example.ui.theme.pressScale
-import com.example.ui.theme.springScaleEntrance
 import com.example.ui.viewmodel.KhataProViewModel
 import com.example.util.AttachmentStorage
 import com.example.util.CalculatorUtils
@@ -396,38 +386,13 @@ fun TransactionEditorDialog(
         executeSave(allowDuplicateOverride = allowDuplicateOverride, attemptDirectSms = true)
     }
 
-    ModalBottomSheet(
+    GlassBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(
-            topStart = KhataTokens.SheetTopRadius,
-            topEnd = KhataTokens.SheetTopRadius
-        ),
-        containerColor = khataColors.effectiveGlassSheetSurface,
-        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.48f),
-        dragHandle = {
-            BottomSheetDefaults.DragHandle(color = khataColors.glassBorderBottom)
-        }
+        sheetState = sheetState
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.35f else 0.85f),
-                                Color.Transparent
-                            )
-                        ),
-                        start = Offset(size.width * 0.1f, 0.5f),
-                        end = Offset(size.width * 0.9f, 0.5f),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                }
-                .navigationBarsPadding()
-                .imePadding()
                 .padding(horizontal = KhataTokens.ScreenHorizontalPadding)
         ) {
             // Sheet Header Row
@@ -449,16 +414,12 @@ fun TransactionEditorDialog(
                             Text("History (${entityAuditLogs.size})", style = MaterialTheme.typography.labelSmall)
                         }
                     }
-                    IconButton(
+                    GlassIconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.minimumInteractiveComponentSize()
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Close transaction editor",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                        icon = Icons.Default.Close,
+                        contentDescription = "Close transaction editor",
+                        visualSize = 36.dp
+                    )
                 }
             }
 
@@ -479,19 +440,14 @@ fun TransactionEditorDialog(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    val createInteraction = remember { MutableInteractionSource() }
-                    Button(
+                    GlassButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             onDismiss()
                             onRequestCreateParty()
                         },
-                        interactionSource = createInteraction,
-                        shape = RoundedCornerShape(KhataTokens.ControlRadius),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = KhataTokens.ButtonHeight)
-                            .pressScale(createInteraction)
+                        variant = GlassButtonVariant.PRIMARY,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("Add Customer / Supplier")
                     }
@@ -530,10 +486,15 @@ fun TransactionEditorDialog(
                         )
                         ExposedDropdownMenu(
                             expanded = partyDropdownExpanded,
-                            onDismissRequest = { partyDropdownExpanded = false }
+                            onDismissRequest = { partyDropdownExpanded = false },
+                            shape = RoundedCornerShape(KhataTokens.CardRadius),
+                            containerColor = khataColors.effectiveGlassSheetSurface,
+                            tonalElevation = 0.dp,
+                            shadowElevation = 8.dp,
+                            border = BorderStroke(1.dp, khataColors.glassBorderTop)
                         ) {
                             activeParties.forEach { p ->
-                                DropdownMenuItem(
+                                GlassDropdownMenuItem(
                                     text = { Text("${p.party.name} (${p.party.type.lowercase()})") },
                                     onClick = {
                                         selectedPartyId = p.party.id
@@ -548,148 +509,153 @@ fun TransactionEditorDialog(
                     val isSupplierSelected = selectedPartySummary?.party?.type == "SUPPLIER"
                     val gaveLabel = if (isSupplierSelected) "Pay Supplier" else strings.youGave
                     val gotLabel = if (isSupplierSelected) "Credit / Bill" else strings.youGot
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        SegmentedButton(
-                            selected = txnType == TransactionType.YOU_GAVE,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                txnType = TransactionType.YOU_GAVE
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(0, 2),
-                            colors = SegmentedButtonDefaults.colors(
+                    val txnTabs = remember(gaveLabel, gotLabel, khataColors) {
+                        listOf(
+                            GlassTabItem(
+                                label = gaveLabel,
+                                testTag = "txn_type_you_gave",
                                 activeContainerColor = khataColors.payableContainer,
                                 activeContentColor = khataColors.payable
                             ),
-                            modifier = Modifier.testTag("txn_type_you_gave")
-                        ) { Text(gaveLabel) }
-                        SegmentedButton(
-                            selected = txnType == TransactionType.YOU_GOT,
-                            onClick = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                txnType = TransactionType.YOU_GOT
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(1, 2),
-                            colors = SegmentedButtonDefaults.colors(
+                            GlassTabItem(
+                                label = gotLabel,
+                                testTag = "txn_type_you_got",
                                 activeContainerColor = khataColors.receivableContainer,
                                 activeContentColor = khataColors.receivable
-                            ),
-                            modifier = Modifier.testTag("txn_type_you_got")
-                        ) { Text(gotLabel) }
+                            )
+                        )
                     }
-
-                    OutlinedTextField(
-                        value = amountStr,
-                        onValueChange = { amountStr = it; errorMsg = null },
-                        label = { Text("${strings.amount} * (e.g. 500 or 12*35+80)") },
-                        prefix = { Text("₹ ") },
-                        isError = errorMsg != null,
-                        shape = RoundedCornerShape(KhataTokens.ControlRadius),
-                        trailingIcon = {
-                            IconButton(
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    showCalculatorBar = !showCalculatorBar
-                                },
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .testTag("txn_calculator_toggle")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Calculate,
-                                    contentDescription = "Toggle built-in ledger calculator",
-                                    tint = if (showCalculatorBar || evaluatedCalcValue != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = if (showCalculatorBar) KeyboardType.Text else KeyboardType.Decimal
-                        ),
-                        singleLine = true,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("txn_amount_input")
+                    GlassTabBar(
+                        tabs = txnTabs,
+                        selectedIndex = if (txnType == TransactionType.YOU_GAVE) 0 else 1,
+                        onSelect = { index ->
+                            txnType = if (index == 0) TransactionType.YOU_GAVE else TransactionType.YOU_GOT
+                        }
                     )
 
-                    AnimatedVisibility(
-                        visible = showCalculatorBar || evaluatedCalcValue != null,
-                        enter = KhataMotion.expandFadeEnter(animPrefs),
-                        exit = KhataMotion.shrinkFadeExit(animPrefs)
+                    GlassCard(
+                        tier = GlassSurfaceTier.SUBTLE,
+                        cornerRadius = KhataTokens.CardRadius,
+                        contentPadding = KhataTokens.ItemSpacing,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Surface(
-                            color = khataColors.effectiveGlassCardSurface,
-                            shape = RoundedCornerShape(KhataTokens.CardRadius),
+                        OutlinedTextField(
+                            value = amountStr,
+                            onValueChange = { amountStr = it; errorMsg = null },
+                            label = { Text("${strings.amount} * (e.g. 500 or 12*35+80)") },
+                            prefix = { Text("₹ ", style = MaterialTheme.typography.titleMedium) },
+                            textStyle = MaterialTheme.typography.titleLarge,
+                            isError = errorMsg != null,
+                            shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                            trailingIcon = {
+                                IconButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        showCalculatorBar = !showCalculatorBar
+                                    },
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
+                                        .testTag("txn_calculator_toggle")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Calculate,
+                                        contentDescription = "Toggle built-in ledger calculator",
+                                        tint = if (showCalculatorBar || evaluatedCalcValue != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = if (showCalculatorBar) KeyboardType.Text else KeyboardType.Decimal
+                            ),
+                            singleLine = true,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("txn_calculator_bar")
+                                .testTag("txn_amount_input")
+                        )
+
+                        AnimatedVisibility(
+                            visible = showCalculatorBar || evaluatedCalcValue != null,
+                            enter = KhataMotion.expandFadeEnter(animPrefs),
+                            exit = KhataMotion.shrinkFadeExit(animPrefs)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(KhataTokens.ItemSpacing),
-                                verticalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm)
+                            GlassCard(
+                                tier = GlassSurfaceTier.FROSTED,
+                                cornerRadius = KhataTokens.ControlRadius,
+                                contentPadding = KhataTokens.ItemSpacing,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = KhataTokens.SpacingSm)
+                                    .testTag("txn_calculator_bar")
                             ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingXs + KhataTokens.SpacingXxs)
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm)
                                 ) {
-                                    listOf("+", "-", "×", "÷").forEach { op ->
-                                        OutlinedButton(
-                                            onClick = {
-                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                if (amountStr.isNotEmpty() && amountStr.last() !in setOf('+', '-', '*', '×', '/', '÷')) {
-                                                    amountStr += op
-                                                }
-                                            },
-                                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = KhataTokens.SpacingXs),
-                                            modifier = Modifier.weight(1f).height(40.dp)
-                                        ) {
-                                            Text(op, style = MaterialTheme.typography.titleMedium)
-                                        }
-                                    }
-                                    Button(
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            val res = CalculatorUtils.evaluateExpressionExact(amountStr)
-                                            if (res != null && res > BigDecimal.ZERO) {
-                                                amountStr = CalculatorUtils.formatResultForInput(res)
-                                            }
-                                        },
-                                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = KhataTokens.SpacingXs),
-                                        modifier = Modifier.weight(1f).height(40.dp).testTag("txn_calc_equals")
-                                    ) {
-                                        Text("=", style = MaterialTheme.typography.titleMedium)
-                                    }
-                                    TextButton(
-                                        onClick = { amountStr = "" },
-                                        contentPadding = PaddingValues(horizontal = KhataTokens.SpacingXs),
-                                        modifier = Modifier.height(40.dp)
-                                    ) {
-                                        Text("C")
-                                    }
-                                }
-                                if (evaluatedCalcValue != null && evaluatedCalcValue > BigDecimal.ZERO) {
-                                    val formattedRes = CalculatorUtils.formatResultForInput(evaluatedCalcValue)
-                                    val previewPaise = MoneyUtils.parseRupeesToPaise(formattedRes) ?: 0L
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingXs + KhataTokens.SpacingXxs)
                                     ) {
-                                        Text(
-                                            text = "Total: ${MoneyUtils.formatRupees(previewPaise)}",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                        AssistChip(
+                                        listOf("+", "-", "×", "÷").forEach { op ->
+                                            GlassButton(
+                                                onClick = {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    if (amountStr.isNotEmpty() && amountStr.last() !in setOf('+', '-', '*', '×', '/', '÷')) {
+                                                        amountStr += op
+                                                    }
+                                                },
+                                                variant = GlassButtonVariant.OUTLINE,
+                                                contentPadding = PaddingValues(horizontal = 0.dp, vertical = KhataTokens.SpacingXs),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Text(op, style = MaterialTheme.typography.titleMedium)
+                                            }
+                                        }
+                                        GlassButton(
                                             onClick = {
-                                                val formula = amountStr.trim()
-                                                amountStr = formattedRes
-                                                if (note.isBlank()) {
-                                                    note = "Calc: $formula = ₹$formattedRes"
-                                                } else if (!note.contains(formula)) {
-                                                    note = "$note (Calc: $formula)"
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                val res = CalculatorUtils.evaluateExpressionExact(amountStr)
+                                                if (res != null && res > BigDecimal.ZERO) {
+                                                    amountStr = CalculatorUtils.formatResultForInput(res)
                                                 }
                                             },
-                                            label = { Text("Apply + Save Formula", style = MaterialTheme.typography.labelSmall) }
-                                        )
+                                            variant = GlassButtonVariant.PRIMARY,
+                                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = KhataTokens.SpacingXs),
+                                            modifier = Modifier.weight(1f).testTag("txn_calc_equals")
+                                        ) {
+                                            Text("=", style = MaterialTheme.typography.titleMedium)
+                                        }
+                                        TextButton(
+                                            onClick = { amountStr = "" },
+                                            contentPadding = PaddingValues(horizontal = KhataTokens.SpacingXs)
+                                        ) {
+                                            Text("C")
+                                        }
+                                    }
+                                    if (evaluatedCalcValue != null && evaluatedCalcValue > BigDecimal.ZERO) {
+                                        val formattedRes = CalculatorUtils.formatResultForInput(evaluatedCalcValue)
+                                        val previewPaise = MoneyUtils.parseRupeesToPaise(formattedRes) ?: 0L
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Total: ${MoneyUtils.formatRupees(previewPaise)}",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            AssistChip(
+                                                onClick = {
+                                                    val formula = amountStr.trim()
+                                                    amountStr = formattedRes
+                                                    if (note.isBlank()) {
+                                                        note = "Calc: $formula = ₹$formattedRes"
+                                                    } else if (!note.contains(formula)) {
+                                                        note = "$note (Calc: $formula)"
+                                                    }
+                                                },
+                                                label = { Text("Apply + Save Formula", style = MaterialTheme.typography.labelSmall) }
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -781,20 +747,15 @@ fun TransactionEditorDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    val attachInteraction = remember { MutableInteractionSource() }
-                    OutlinedButton(
+                    GlassButton(
                         onClick = {
                             photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         },
-                        interactionSource = attachInteraction,
-                        shape = RoundedCornerShape(KhataTokens.ControlRadius),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = KhataTokens.ButtonHeight)
-                            .pressScale(attachInteraction)
+                        variant = GlassButtonVariant.OUTLINE,
+                        leadingIcon = Icons.Outlined.AttachFile,
+                        iconContentDescription = null,
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Icon(Icons.Outlined.AttachFile, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(KhataTokens.SpacingXs + KhataTokens.SpacingXxs))
                         Text(if (attachmentPath != null) "Change Bill / Receipt Photo" else "Attach Bill / Receipt Photo")
                     }
 
@@ -814,20 +775,17 @@ fun TransactionEditorDialog(
                     }
 
                     if (editingTransactionId != null) {
-                        val deleteInteraction = remember { MutableInteractionSource() }
-                        OutlinedButton(
+                        GlassButton(
                             onClick = { showDeleteConfirm = true },
-                            interactionSource = deleteInteraction,
-                            shape = RoundedCornerShape(KhataTokens.ControlRadius),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                            variant = GlassButtonVariant.OUTLINE,
+                            contentColor = MaterialTheme.colorScheme.error,
+                            borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.45f),
+                            leadingIcon = Icons.Outlined.Delete,
+                            iconContentDescription = null,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = KhataTokens.ButtonHeight)
-                                .pressScale(deleteInteraction)
                                 .testTag("delete_txn_button")
                         ) {
-                            Icon(Icons.Outlined.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(KhataTokens.SpacingXs + KhataTokens.SpacingXxs))
                             Text("Delete Entry")
                         }
                     }
@@ -848,28 +806,19 @@ fun TransactionEditorDialog(
                         .padding(vertical = KhataTokens.SpacingMd),
                     horizontalArrangement = Arrangement.spacedBy(KhataTokens.ItemSpacing)
                 ) {
-                    val cancelInteraction = remember { MutableInteractionSource() }
-                    OutlinedButton(
+                    GlassButton(
                         onClick = onDismiss,
-                        interactionSource = cancelInteraction,
-                        shape = RoundedCornerShape(KhataTokens.ControlRadius),
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = KhataTokens.ButtonHeight)
-                            .pressScale(cancelInteraction)
+                        variant = GlassButtonVariant.OUTLINE,
+                        modifier = Modifier.weight(1f)
                     ) {
                         Text(strings.cancel)
                     }
-                    val saveInteraction = remember { MutableInteractionSource() }
-                    Button(
+                    GlassButton(
                         enabled = !isSaving,
                         onClick = { submit(allowDuplicateOverride = false) },
-                        interactionSource = saveInteraction,
-                        shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                        variant = GlassButtonVariant.PRIMARY,
                         modifier = Modifier
                             .weight(1.4f)
-                            .heightIn(min = KhataTokens.ButtonHeight)
-                            .pressScale(saveInteraction)
                             .testTag("save_txn_confirm_button")
                     ) {
                         Text(if (isSaving) "Saving..." else strings.save)
@@ -880,22 +829,21 @@ fun TransactionEditorDialog(
     }
 
     if (showDeleteConfirm && editingTransactionId != null) {
-        AlertDialog(
-            modifier = Modifier.springScaleEntrance(),
+        GlassDialog(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("Delete Transaction?") },
             text = {
                 Text("This will remove the entry and immediately recalculate the account balance. You can still tap Undo in the confirmation banner right after deleting.")
             },
             confirmButton = {
-                Button(
+                GlassButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         showDeleteConfirm = false
                         viewModel.deleteTransactionWithUndo(editingTransactionId)
                         onDismiss()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    variant = GlassButtonVariant.DANGER,
                     modifier = Modifier.testTag("confirm_delete_txn_button")
                 ) {
                     Text("Delete")
@@ -908,14 +856,14 @@ fun TransactionEditorDialog(
     }
 
     if (duplicateWarning != null) {
-        AlertDialog(
-            modifier = Modifier.springScaleEntrance(),
+        GlassDialog(
             onDismissRequest = { duplicateWarning = null },
             title = { Text("Possible Duplicate Entry") },
             text = { Text(duplicateWarning!!) },
             confirmButton = {
-                Button(
+                GlassButton(
                     enabled = !isSaving,
+                    variant = GlassButtonVariant.PRIMARY,
                     onClick = { submit(allowDuplicateOverride = true) }
                 ) {
                     Text("Save Anyway")

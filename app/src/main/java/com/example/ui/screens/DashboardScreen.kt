@@ -75,6 +75,9 @@ import com.example.ui.components.PartyAvatar
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
 import com.example.ui.components.TransactionRowContent
+import com.example.ui.components.glass.GlassButton
+import com.example.ui.components.glass.GlassButtonVariant
+import com.example.ui.components.glass.GlassSurfaceTier
 import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataNumericTypography
@@ -161,7 +164,7 @@ fun DashboardScreen(
                 start = KhataTokens.ScreenHorizontalPadding,
                 end = KhataTokens.ScreenHorizontalPadding,
                 top = KhataTokens.CompactCardPadding,
-                bottom = 104.dp
+                bottom = 112.dp
             ),
             verticalArrangement = Arrangement.spacedBy(KhataTokens.SectionSpacing)
         ) {
@@ -201,41 +204,24 @@ fun DashboardScreen(
                         }
                     }
                     Spacer(Modifier.width(KhataTokens.ItemSpacing))
-                    val upiInteraction = remember { MutableInteractionSource() }
-                    Surface(
+                    GlassButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onOpenUpiQr()
                         },
-                        interactionSource = upiInteraction,
-                        shape = RoundedCornerShape(KhataTokens.ControlRadius),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(KhataTokens.CardBorderWidth, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier
-                            .heightIn(min = KhataTokens.MinTouchTarget)
-                            .pressScale(upiInteraction)
-                            .testTag("dashboard_upi_button")
+                        variant = GlassButtonVariant.TINTED,
+                        leadingIcon = Icons.Outlined.QrCode2,
+                        iconContentDescription = strings.upiQr,
+                        contentPadding = PaddingValues(
+                            horizontal = KhataTokens.SpacingMd,
+                            vertical = KhataTokens.ItemSpacing
+                        ),
+                        modifier = Modifier.testTag("dashboard_upi_button")
                     ) {
-                        Row(
-                            modifier = Modifier.padding(
-                                horizontal = KhataTokens.SpacingMd,
-                                vertical = KhataTokens.ItemSpacing
-                            ),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.QrCode2,
-                                contentDescription = strings.upiQr,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(KhataTokens.SpacingXs + KhataTokens.SpacingXxs))
-                            Text(
-                                text = "UPI QR",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                        Text(
+                            text = "UPI QR",
+                            style = MaterialTheme.typography.labelLarge
+                        )
                     }
                 }
             }
@@ -983,25 +969,16 @@ private fun PrimaryQuickActionTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val khataColors = LocalKhataColors.current
-    val interactionSource = remember { MutableInteractionSource() }
-    Surface(
+    com.example.ui.components.glass.GlassCard(
         onClick = onClick,
-        interactionSource = interactionSource,
-        shape = RoundedCornerShape(KhataTokens.CardRadius),
-        color = khataColors.glassSurface,
-        border = BorderStroke(KhataTokens.CardBorderWidth, khataColors.glassBorder),
-        tonalElevation = 0.dp,
-        shadowElevation = 0.dp,
+        tier = GlassSurfaceTier.FROSTED,
+        cornerRadius = KhataTokens.CardRadius,
+        contentPadding = KhataTokens.SpacingMd,
         modifier = modifier
             .heightIn(min = KhataTokens.MinTouchTarget)
-            .pressScale(interactionSource)
             .testTag(testTag)
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = KhataTokens.SpacingMd, vertical = KhataTokens.SpacingMd),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
                     .size(KhataTokens.AvatarSm)
@@ -1045,45 +1022,26 @@ private fun QuickActionChip(
     highlight: Boolean = false,
     onClick: () -> Unit
 ) {
-    val khataColors = LocalKhataColors.current
     val haptic = LocalHapticFeedback.current
-    val interactionSource = remember { MutableInteractionSource() }
-    Surface(
+    GlassButton(
         onClick = {
             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
             onClick()
         },
-        interactionSource = interactionSource,
-        shape = RoundedCornerShape(KhataTokens.ControlRadius),
-        color = if (highlight) MaterialTheme.colorScheme.primary else khataColors.glassSurface,
-        border = if (highlight) null else BorderStroke(KhataTokens.CardBorderWidth, khataColors.glassBorder),
-        tonalElevation = 0.dp,
-        modifier = Modifier
-            .heightIn(min = KhataTokens.MinTouchTarget)
-            .pressScale(interactionSource)
-            .testTag(testTag)
+        variant = if (highlight) GlassButtonVariant.PRIMARY else GlassButtonVariant.TINTED,
+        leadingIcon = icon,
+        iconContentDescription = label,
+        contentPadding = PaddingValues(
+            horizontal = KhataTokens.CompactCardPadding,
+            vertical = KhataTokens.ItemSpacing
+        ),
+        modifier = Modifier.testTag(testTag)
     ) {
-        Row(
-            modifier = Modifier.padding(
-                horizontal = KhataTokens.CompactCardPadding,
-                vertical = KhataTokens.ItemSpacing
-            ),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (highlight) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(KhataTokens.IconSm)
-            )
-            Spacer(Modifier.width(KhataTokens.SpacingSm))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = if (highlight) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }

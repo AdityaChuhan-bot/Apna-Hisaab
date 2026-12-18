@@ -78,6 +78,12 @@ import com.example.ui.components.KhataSearchField
 import com.example.ui.components.LocalBottomBarScrollConnection
 import com.example.ui.components.PartyAvatar
 import com.example.ui.components.SummaryMetricStrip
+import com.example.ui.components.glass.GlassButton
+import com.example.ui.components.glass.GlassButtonVariant
+import com.example.ui.components.glass.GlassDialog
+import com.example.ui.components.glass.GlassIconButton
+import com.example.ui.components.glass.GlassTabBar
+import com.example.ui.components.glass.GlassTabItem
 import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataTokens
@@ -194,41 +200,29 @@ fun CustomersScreen(
                 horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                val contactInteraction = remember { MutableInteractionSource() }
-                FilledTonalIconButton(
+                GlassIconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         runCatching {
                             quickContactLauncher.launch(ContactPickerUtils.buildPickPhoneContactIntent())
                         }
                     },
-                    interactionSource = contactInteraction,
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .pressScale(contactInteraction)
-                        .testTag("pick_contact_quick_button")
-                ) {
-                    Icon(
-                        Icons.Outlined.Contacts,
-                        contentDescription = "Add from Phone Contacts"
-                    )
-                }
-                val addInteraction = remember { MutableInteractionSource() }
-                Button(
+                    icon = Icons.Outlined.Contacts,
+                    contentDescription = "Add from Phone Contacts",
+                    checked = true,
+                    modifier = Modifier.testTag("pick_contact_quick_button")
+                )
+                GlassButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         prefillPartyFromContact = null
                         showAddPartyDialog = true
                     },
-                    interactionSource = addInteraction,
-                    shape = RoundedCornerShape(KhataTokens.ControlRadius),
-                    modifier = Modifier
-                        .heightIn(min = KhataTokens.ButtonHeight)
-                        .pressScale(addInteraction)
-                        .testTag("add_party_button")
+                    variant = GlassButtonVariant.PRIMARY,
+                    leadingIcon = Icons.Default.PersonAdd,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.testTag("add_party_button")
                 ) {
-                    Icon(Icons.Default.PersonAdd, contentDescription = null, modifier = Modifier.size(17.dp))
-                    Spacer(Modifier.width(KhataTokens.SpacingXs + KhataTokens.SpacingXxs))
                     Text(
                         text = if (selectedType == PartyType.CUSTOMER) "Add Customer" else "Add Supplier",
                         style = MaterialTheme.typography.labelLarge
@@ -239,24 +233,22 @@ fun CustomersScreen(
 
         if (fixedPartyType == null) {
             Spacer(Modifier.height(KhataTokens.SpacingMd))
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                SegmentedButton(
-                    selected = selectedType == PartyType.CUSTOMER,
-                    onClick = { internalSelectedType = PartyType.CUSTOMER },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    modifier = Modifier.testTag("tab_customers")
-                ) {
-                    Text("${strings.customers} (${sourceList.count { it.party.type == PartyType.CUSTOMER.name }})")
+            GlassTabBar(
+                tabs = listOf(
+                    GlassTabItem(
+                        label = "${strings.customers} (${sourceList.count { it.party.type == PartyType.CUSTOMER.name }})",
+                        testTag = "tab_customers"
+                    ),
+                    GlassTabItem(
+                        label = "${strings.suppliers} (${sourceList.count { it.party.type == PartyType.SUPPLIER.name }})",
+                        testTag = "tab_suppliers"
+                    )
+                ),
+                selectedIndex = if (selectedType == PartyType.CUSTOMER) 0 else 1,
+                onSelect = { idx ->
+                    internalSelectedType = if (idx == 0) PartyType.CUSTOMER else PartyType.SUPPLIER
                 }
-                SegmentedButton(
-                    selected = selectedType == PartyType.SUPPLIER,
-                    onClick = { internalSelectedType = PartyType.SUPPLIER },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    modifier = Modifier.testTag("tab_suppliers")
-                ) {
-                    Text("${strings.suppliers} (${sourceList.count { it.party.type == PartyType.SUPPLIER.name }})")
-                }
-            }
+            )
         }
 
         Spacer(Modifier.height(KhataTokens.SpacingMd))
@@ -335,7 +327,7 @@ fun CustomersScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .nestedScroll(bottomBarScrollConnection),
-                        contentPadding = PaddingValues(top = KhataTokens.SpacingXs, bottom = 104.dp),
+                        contentPadding = PaddingValues(top = KhataTokens.SpacingXs, bottom = 112.dp),
                         verticalArrangement = Arrangement.spacedBy(KhataTokens.ItemSpacing)
                     ) {
                         itemsIndexed(
@@ -516,8 +508,7 @@ fun PartyEditorDialog(
         }
     }
 
-    AlertDialog(
-        modifier = Modifier.springScaleEntrance(),
+    GlassDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
@@ -529,24 +520,22 @@ fun PartyEditorDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .heightIn(max = 440.dp)
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(KhataTokens.ItemSpacing)
             ) {
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = partyType == PartyType.CUSTOMER,
-                        onClick = { partyType = PartyType.CUSTOMER },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2)
-                    ) { Text("Customer") }
-                    SegmentedButton(
-                        selected = partyType == PartyType.SUPPLIER,
-                        onClick = { partyType = PartyType.SUPPLIER },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2)
-                    ) { Text("Supplier") }
-                }
+                GlassTabBar(
+                    tabs = listOf(
+                        GlassTabItem("Customer"),
+                        GlassTabItem("Supplier")
+                    ),
+                    selectedIndex = if (partyType == PartyType.CUSTOMER) 0 else 1,
+                    onSelect = { idx ->
+                        partyType = if (idx == 0) PartyType.CUSTOMER else PartyType.SUPPLIER
+                    }
+                )
 
-                val pickInteraction = remember { MutableInteractionSource() }
-                OutlinedButton(
+                GlassButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         runCatching {
@@ -555,16 +544,12 @@ fun PartyEditorDialog(
                             errorMsg = "No contacts app available on this device."
                         }
                     },
-                    interactionSource = pickInteraction,
-                    shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                    variant = GlassButtonVariant.TINTED,
+                    leadingIcon = Icons.Outlined.Contacts,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = KhataTokens.ButtonHeight)
-                        .pressScale(pickInteraction)
                         .testTag("pick_from_contacts_button")
                 ) {
-                    Icon(Icons.Outlined.Contacts, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(KhataTokens.SpacingSm))
                     Text("Pick from Phone Contacts")
                 }
 
@@ -639,20 +624,14 @@ fun PartyEditorDialog(
                     }
                 }
 
-                val photoInteraction = remember { MutableInteractionSource() }
-                OutlinedButton(
+                GlassButton(
                     onClick = {
                         photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     },
-                    interactionSource = photoInteraction,
-                    shape = RoundedCornerShape(KhataTokens.ControlRadius),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = KhataTokens.ButtonHeight)
-                        .pressScale(photoInteraction)
+                    variant = GlassButtonVariant.OUTLINE,
+                    leadingIcon = Icons.Outlined.Image,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Icon(Icons.Outlined.Image, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(KhataTokens.SpacingSm))
                     Text(if (profileImagePath != null) "Change Profile Photo" else "Add Profile Photo (Optional)")
                 }
 
@@ -666,26 +645,26 @@ fun PartyEditorDialog(
             }
         },
         confirmButton = {
-            val saveInteraction = remember { MutableInteractionSource() }
-            Button(
+            GlassButton(
                 enabled = !isSaving,
-                interactionSource = saveInteraction,
+                variant = GlassButtonVariant.PRIMARY,
+                leadingIcon = Icons.Default.Add,
                 onClick = {
-                    if (isSaving) return@Button
+                    if (isSaving) return@GlassButton
                     val trimmedName = name.trim()
                     if (trimmedName.isEmpty()) {
                         errorMsg = "Please enter a name."
-                        return@Button
+                        return@GlassButton
                     }
                     ValidationUtils.validateOptionalPhone(phone)?.let { phoneErr ->
                         errorMsg = phoneErr
-                        return@Button
+                        return@GlassButton
                     }
                     val absOpening = if (openingStr.isBlank()) 0L else {
                         MoneyUtils.parseRupeesToPaise(openingStr)
                             ?: run {
                                 errorMsg = "Enter a valid opening balance amount."
-                                return@Button
+                                return@GlassButton
                             }
                     }
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -708,12 +687,8 @@ fun PartyEditorDialog(
                         }
                     }
                 },
-                modifier = Modifier
-                    .pressScale(saveInteraction)
-                    .testTag("save_party_confirm_button")
+                modifier = Modifier.testTag("save_party_confirm_button")
             ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(KhataTokens.IconSm))
-                Spacer(Modifier.width(KhataTokens.SpacingXs))
                 Text(if (isSaving) "Saving..." else "Save")
             }
         },

@@ -4,19 +4,18 @@ import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -39,16 +38,11 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -58,7 +52,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -69,9 +65,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.ui.draw.alpha
 import com.example.BuildConfig
 import com.example.data.local.AnimationSpeed
 import com.example.data.local.AnimationStyle
@@ -83,12 +76,16 @@ import com.example.ui.components.KhataPullToRefreshBox
 import com.example.ui.components.LocalBottomBarScrollConnection
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusPill
+import com.example.ui.components.glass.GlassButton
+import com.example.ui.components.glass.GlassButtonVariant
+import com.example.ui.components.glass.GlassDialog
+import com.example.ui.components.glass.GlassSwitch
+import com.example.ui.components.glass.GlassTabBar
+import com.example.ui.components.glass.GlassTabItem
 import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataTokens
 import com.example.ui.theme.LocalKhataColors
-import com.example.ui.theme.pressScale
-import com.example.ui.theme.springScaleEntrance
 import com.example.ui.theme.staggeredReveal
 import com.example.util.CommunicationUtils
 import com.example.util.ValidationUtils
@@ -154,11 +151,11 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .nestedScroll(bottomBarScrollConnection)
                 .testTag("more_screen"),
-            contentPadding = PaddingValues(
+                    contentPadding = PaddingValues(
                 start = KhataTokens.ScreenHorizontalPadding,
                 end = KhataTokens.ScreenHorizontalPadding,
                 top = KhataTokens.SpacingLg,
-                bottom = 104.dp
+                bottom = 112.dp
             ),
             verticalArrangement = Arrangement.spacedBy(KhataTokens.CompactCardPadding)
         ) {
@@ -191,24 +188,21 @@ fun SettingsScreen(
                         }
                     }
                     Spacer(Modifier.height(KhataTokens.SpacingMd))
-                    val editInteraction = remember { MutableInteractionSource() }
-                    OutlinedButton(
+                    GlassButton(
                         onClick = {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             showProfileDialog = true
                         },
-                        interactionSource = editInteraction,
-                        shape = RoundedCornerShape(KhataTokens.ControlRadius),
-                        border = BorderStroke(KhataTokens.CardBorderWidth, khataColors.heroBorder),
+                        variant = GlassButtonVariant.OUTLINE,
+                        containerColor = Color.White.copy(alpha = 0.14f),
+                        contentColor = khataColors.onHero,
+                        borderColor = khataColors.heroBorder,
+                        leadingIcon = Icons.Outlined.Business,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = KhataTokens.ButtonHeight)
-                            .pressScale(editInteraction)
                             .testTag("settings_edit_business_button")
                     ) {
-                        Icon(Icons.Outlined.Business, contentDescription = null, tint = khataColors.onHero, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(KhataTokens.SpacingSm))
-                        Text("Edit Business Profile & UPI ID", color = khataColors.onHero)
+                        Text("Edit Business Profile & UPI ID")
                     }
                 }
             }
@@ -283,10 +277,9 @@ fun SettingsScreen(
                                 }
                             }
                             Spacer(Modifier.width(KhataTokens.ItemSpacing))
-                            Switch(
+                            GlassSwitch(
                                 checked = settings.autoSmsOnPaymentEnabled,
                                 onCheckedChange = { enabled ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     if (enabled && !CommunicationUtils.hasSendSmsPermission(context)) {
                                         smsPermissionLauncher.launch(Manifest.permission.SEND_SMS)
                                     } else {
@@ -322,12 +315,9 @@ fun SettingsScreen(
                                 }
                             }
                             Spacer(Modifier.width(KhataTokens.ItemSpacing))
-                            Switch(
+                            GlassSwitch(
                                 checked = settings.autoWhatsAppOnPaymentEnabled,
-                                onCheckedChange = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSetAutoWhatsAppOnPaymentEnabled(it)
-                                },
+                                onCheckedChange = onSetAutoWhatsAppOnPaymentEnabled,
                                 modifier = Modifier.testTag("settings_auto_whatsapp_switch")
                             )
                         }
@@ -369,24 +359,26 @@ fun SettingsScreen(
                             Text("Theme Mode", style = MaterialTheme.typography.titleSmall)
                         }
                         Spacer(Modifier.height(KhataTokens.SpacingSm))
-                        Row(horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm)) {
-                            ThemeMode.entries.forEach { mode ->
+                        val themeTabs = remember {
+                            ThemeMode.entries.map { mode ->
                                 val label = when (mode) {
                                     ThemeMode.SYSTEM -> "Follow System"
                                     ThemeMode.LIGHT -> "Light"
                                     ThemeMode.DARK -> "Dark"
                                 }
-                                FilterChip(
-                                    selected = settings.themeMode == mode,
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onUpdateThemeMode(mode)
-                                    },
-                                    label = { Text(label) },
-                                    modifier = Modifier.testTag("theme_chip_${mode.name.lowercase()}")
+                                GlassTabItem(
+                                    label = label,
+                                    testTag = "theme_chip_${mode.name.lowercase()}"
                                 )
                             }
                         }
+                        GlassTabBar(
+                            tabs = themeTabs,
+                            selectedIndex = ThemeMode.entries.indexOf(settings.themeMode).coerceAtLeast(0),
+                            onSelect = { idx ->
+                                onUpdateThemeMode(ThemeMode.entries[idx])
+                            }
+                        )
                     }
                 }
             }
@@ -433,12 +425,9 @@ fun SettingsScreen(
                                 }
                             }
                             Spacer(Modifier.width(KhataTokens.ItemSpacing))
-                            Switch(
+                            GlassSwitch(
                                 checked = settings.animationsEnabled,
-                                onCheckedChange = { enabled ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSetAnimationsEnabled(enabled)
-                                },
+                                onCheckedChange = onSetAnimationsEnabled,
                                 modifier = Modifier.testTag("settings_animations_master_switch")
                             )
                         }
@@ -504,20 +493,22 @@ fun SettingsScreen(
                                 Text("Animation Speed", style = MaterialTheme.typography.titleSmall)
                             }
                             Spacer(Modifier.height(KhataTokens.SpacingSm))
-                            Row(horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm)) {
-                                AnimationSpeed.entries.forEach { speed ->
-                                    FilterChip(
-                                        selected = settings.animationSpeed == speed,
-                                        enabled = controlsEnabled,
-                                        onClick = {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                            onUpdateAnimationSpeed(speed)
-                                        },
-                                        label = { Text(speed.label) },
-                                        modifier = Modifier.testTag("anim_speed_${speed.name.lowercase()}")
+                            val speedTabs = remember {
+                                AnimationSpeed.entries.map { speed ->
+                                    GlassTabItem(
+                                        label = speed.label,
+                                        testTag = "anim_speed_${speed.name.lowercase()}"
                                     )
                                 }
                             }
+                            GlassTabBar(
+                                tabs = speedTabs,
+                                selectedIndex = AnimationSpeed.entries.indexOf(settings.animationSpeed).coerceAtLeast(0),
+                                onSelect = { idx ->
+                                    onUpdateAnimationSpeed(AnimationSpeed.entries[idx])
+                                },
+                                enabled = controlsEnabled
+                            )
                         }
 
                         Spacer(Modifier.height(KhataTokens.SpacingMd))
@@ -541,13 +532,10 @@ fun SettingsScreen(
                                 )
                             }
                             Spacer(Modifier.width(KhataTokens.ItemSpacing))
-                            Switch(
+                            GlassSwitch(
                                 checked = settings.reduceMotionEnabled,
                                 enabled = controlsEnabled,
-                                onCheckedChange = { enabled ->
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onSetReduceMotionEnabled(enabled)
-                                },
+                                onCheckedChange = onSetReduceMotionEnabled,
                                 modifier = Modifier.testTag("settings_reduce_motion_switch")
                             )
                         }
@@ -579,7 +567,10 @@ fun SettingsScreen(
                                     )
                                 }
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingXs + KhataTokens.SpacingXxs)) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingXs + KhataTokens.SpacingXxs),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 if (settings.isPinEnabled) {
                                     TextButton(
                                         onClick = { showDisablePinConfirm = true },
@@ -588,14 +579,11 @@ fun SettingsScreen(
                                         Text("Disable")
                                     }
                                 }
-                                val pinInteraction = remember { MutableInteractionSource() }
-                                OutlinedButton(
+                                GlassButton(
                                     onClick = { showPinDialog = true },
-                                    interactionSource = pinInteraction,
-                                    shape = RoundedCornerShape(KhataTokens.ControlRadius),
-                                    modifier = Modifier
-                                        .pressScale(pinInteraction)
-                                        .testTag("settings_set_pin_button")
+                                    variant = GlassButtonVariant.OUTLINE,
+                                    contentPadding = PaddingValues(horizontal = KhataTokens.SpacingLg, vertical = KhataTokens.SpacingSm),
+                                    modifier = Modifier.testTag("settings_set_pin_button")
                                 ) {
                                     Text(if (settings.isPinEnabled) "Change" else "Enable")
                                 }
@@ -624,12 +612,9 @@ fun SettingsScreen(
                                         )
                                     }
                                 }
-                                Switch(
+                                GlassSwitch(
                                     checked = settings.biometricEnabled,
-                                    onCheckedChange = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onSetBiometricEnabled(it)
-                                    },
+                                    onCheckedChange = onSetBiometricEnabled,
                                     enabled = biometricAvailable,
                                     modifier = Modifier.testTag("settings_biometric_switch")
                                 )
@@ -775,8 +760,7 @@ fun SettingsScreen(
         var upi by remember { mutableStateOf(settings.merchantUpiId) }
         var profileError by remember { mutableStateOf<String?>(null) }
 
-        AlertDialog(
-            modifier = Modifier.springScaleEntrance(),
+        GlassDialog(
             onDismissRequest = { showProfileDialog = false },
             title = { Text("Business Profile") },
             text = {
@@ -834,19 +818,22 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    val trimmedName = bName.trim()
-                    if (trimmedName.isBlank()) {
-                        profileError = "Business name cannot be empty."
-                        return@Button
+                GlassButton(
+                    variant = GlassButtonVariant.PRIMARY,
+                    onClick = {
+                        val trimmedName = bName.trim()
+                        if (trimmedName.isBlank()) {
+                            profileError = "Business name cannot be empty."
+                            return@GlassButton
+                        }
+                        ValidationUtils.validateOptionalPhone(phone)?.let { profileError = it; return@GlassButton }
+                        ValidationUtils.validateOptionalGstin(gstin)?.let { profileError = it; return@GlassButton }
+                        ValidationUtils.validateOptionalUpiId(upi)?.let { profileError = it; return@GlassButton }
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onUpdateBusinessProfile(trimmedName, oName.trim(), phone.trim(), address.trim(), gstin.trim().uppercase(), upi.trim())
+                        showProfileDialog = false
                     }
-                    ValidationUtils.validateOptionalPhone(phone)?.let { profileError = it; return@Button }
-                    ValidationUtils.validateOptionalGstin(gstin)?.let { profileError = it; return@Button }
-                    ValidationUtils.validateOptionalUpiId(upi)?.let { profileError = it; return@Button }
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    onUpdateBusinessProfile(trimmedName, oName.trim(), phone.trim(), address.trim(), gstin.trim().uppercase(), upi.trim())
-                    showProfileDialog = false
-                }) {
+                ) {
                     Text(strings.save)
                 }
             },
@@ -857,19 +844,18 @@ fun SettingsScreen(
     }
 
     if (showDisablePinConfirm) {
-        AlertDialog(
-            modifier = Modifier.springScaleEntrance(),
+        GlassDialog(
             onDismissRequest = { showDisablePinConfirm = false },
             title = { Text("Disable App Lock PIN?") },
             text = { Text("Anyone with access to this phone will be able to open Apna Hisaab without entering a PIN.") },
             confirmButton = {
-                Button(
+                GlassButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                         showDisablePinConfirm = false
                         onDisablePin()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    variant = GlassButtonVariant.DANGER
                 ) { Text("Disable PIN") }
             },
             dismissButton = {
@@ -883,8 +869,7 @@ fun SettingsScreen(
         var pin by remember { mutableStateOf("") }
         var confirmPin by remember { mutableStateOf("") }
         var error by remember { mutableStateOf<String?>(null) }
-        AlertDialog(
-            modifier = Modifier.springScaleEntrance(),
+        GlassDialog(
             onDismissRequest = { showPinDialog = false },
             title = { Text(if (settings.isPinEnabled) "Change App PIN" else "Enable App Lock PIN") },
             text = {
@@ -913,17 +898,20 @@ fun SettingsScreen(
                 }
             },
             confirmButton = {
-                Button(onClick = {
-                    when {
-                        pin.length < 4 -> error = "PIN must be at least 4 digits"
-                        pin != confirmPin -> error = "PINs do not match"
-                        else -> {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            onSetPin(pin)
-                            showPinDialog = false
+                GlassButton(
+                    variant = GlassButtonVariant.PRIMARY,
+                    onClick = {
+                        when {
+                            pin.length < 4 -> error = "PIN must be at least 4 digits"
+                            pin != confirmPin -> error = "PINs do not match"
+                            else -> {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                onSetPin(pin)
+                                showPinDialog = false
+                            }
                         }
                     }
-                }) {
+                ) {
                     Text("Save PIN")
                 }
             },

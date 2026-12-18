@@ -41,13 +41,9 @@ import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Storefront
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
@@ -120,6 +116,9 @@ import com.example.ui.screens.UpiQrScreen
 import com.example.data.local.AnimationStyle
 import com.example.ui.components.LiquidGlassBackdrop
 import com.example.ui.components.LocalBottomBarScrollConnection
+import com.example.ui.components.glass.GlassBottomNavigation
+import com.example.ui.components.glass.GlassFAB
+import com.example.ui.components.glass.GlassNavItem
 import com.example.ui.components.showErrorWithRetry
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataProTheme
@@ -430,14 +429,23 @@ private fun KhataProShell(
         }
     }
 
+    val updateState by viewModel.updateUiState.collectAsStateWithLifecycle()
+
     // 5-tab Main Navigation: Home, Customers, Suppliers, Transactions, More
-    val topDestinations = remember(strings) {
+    val topDestinations = remember(strings, updateState.isUpdateAvailable) {
         listOf(
-            TopLevelDestination(ROUTE_HOME, strings.navHome, Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
-            TopLevelDestination(ROUTE_CUSTOMERS, strings.customers, Icons.Filled.Group, Icons.Outlined.Group, "nav_customers"),
-            TopLevelDestination(ROUTE_SUPPLIERS, strings.suppliers, Icons.Filled.Storefront, Icons.Outlined.Storefront, "nav_suppliers"),
-            TopLevelDestination(ROUTE_TRANSACTIONS, strings.navTransactions, Icons.AutoMirrored.Filled.ReceiptLong, Icons.AutoMirrored.Outlined.ReceiptLong, "nav_transactions"),
-            TopLevelDestination(ROUTE_SETTINGS, strings.navMore, Icons.Filled.GridView, Icons.Outlined.GridView, "nav_more")
+            GlassNavItem(ROUTE_HOME, strings.navHome, Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
+            GlassNavItem(ROUTE_CUSTOMERS, strings.customers, Icons.Filled.Group, Icons.Outlined.Group, "nav_customers"),
+            GlassNavItem(ROUTE_SUPPLIERS, strings.suppliers, Icons.Filled.Storefront, Icons.Outlined.Storefront, "nav_suppliers"),
+            GlassNavItem(ROUTE_TRANSACTIONS, strings.navTransactions, Icons.AutoMirrored.Filled.ReceiptLong, Icons.AutoMirrored.Outlined.ReceiptLong, "nav_transactions"),
+            GlassNavItem(
+                ROUTE_SETTINGS,
+                strings.navMore,
+                Icons.Filled.GridView,
+                Icons.Outlined.GridView,
+                "nav_more",
+                badgeCount = if (updateState.isUpdateAvailable) 1 else 0
+            )
         )
     }
 
@@ -560,7 +568,7 @@ private fun KhataProShell(
                 label = "bottomBarHideProgress"
             )
             val density = LocalDensity.current
-            val fabBottomOffsetPx = remember(density) { with(density) { 80.dp.toPx() } }
+            val fabBottomOffsetPx = remember(density) { with(density) { 86.dp.toPx() } }
 
             Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
             Scaffold(
@@ -570,7 +578,7 @@ private fun KhataProShell(
                     SnackbarHost(
                         hostState = snackbarHostState,
                         modifier = Modifier.padding(
-                            bottom = if (!useRail && isTopLevel) 84.dp else 0.dp
+                            bottom = if (!useRail && isTopLevel) 92.dp else 0.dp
                         )
                     )
                 },
@@ -580,26 +588,22 @@ private fun KhataProShell(
                         enter = KhataMotion.fabEnter(animPrefs),
                         exit = KhataMotion.fabExit(animPrefs)
                     ) {
-                        val fabInteraction = remember { MutableInteractionSource() }
-                        ExtendedFloatingActionButton(
+                        GlassFAB(
                             onClick = {
                                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                 txnModalRequest = TransactionModalRequest()
                             },
-                            interactionSource = fabInteraction,
-                            icon = { Icon(Icons.Filled.Add, contentDescription = strings.addEntry) },
-                            text = { Text(strings.addEntry, style = MaterialTheme.typography.labelLarge) },
-                            shape = RoundedCornerShape(KhataTokens.CardRadius),
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            icon = Icons.Filled.Add,
+                            contentDescription = strings.addEntry,
+                            text = strings.addEntry,
+                            shape = RoundedCornerShape(KhataTokens.HeroRadius),
                             modifier = Modifier
-                                .padding(bottom = if (!useRail && isTopLevel) 80.dp else 0.dp)
+                                .padding(bottom = if (!useRail && isTopLevel) 86.dp else 0.dp)
                                 .graphicsLayer {
                                     if (!useRail && isTopLevel) {
                                         translationY = bottomBarHideProgress.value * fabBottomOffsetPx
                                     }
                                 }
-                                .pressScale(fabInteraction, pressedScale = 0.92f)
                                 .testTag("fab_add_transaction")
                         )
                     }
@@ -965,93 +969,18 @@ private fun KhataProShell(
             }
 
             if (!useRail && isTopLevel) {
-                Column(
+                GlassBottomNavigation(
+                    items = topDestinations,
+                    selectedRoute = currentRoute,
+                    onSelect = { dest -> navigateTopLevel(dest.route) },
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .graphicsLayer {
                             val p = bottomBarHideProgress.value
                             translationY = size.height * p
-                            alpha = (1f - p * 0.4f).coerceIn(0f, 1f)
+                            alpha = (1f - p * 0.45f).coerceIn(0f, 1f)
                         }
-                        .background(khataColors.effectiveGlassBarSurface)
-                        .drawWithCache {
-                            val rimBrush = Brush.horizontalGradient(
-                                colors = listOf(
-                                    khataColors.glassBorderBottom.copy(alpha = 0.3f),
-                                    khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.40f else 0.90f),
-                                    khataColors.glassBorderBottom.copy(alpha = 0.3f)
-                                )
-                            )
-                            val strokePx = 1.dp.toPx()
-                            val end = Offset(size.width, 0.5f)
-                            onDrawBehind {
-                                drawLine(
-                                    brush = rimBrush,
-                                    start = Offset(0f, 0.5f),
-                                    end = end,
-                                    strokeWidth = strokePx
-                                )
-                            }
-                        }
-                ) {
-                    NavigationBar(
-                        containerColor = Color.Transparent,
-                        tonalElevation = 0.dp
-                    ) {
-                        topDestinations.forEach { dest ->
-                            val selected = currentRoute == dest.route
-                            val tabInteraction = remember { MutableInteractionSource() }
-                            val iconScaleState = animateFloatAsState(
-                                targetValue = if (selected && animPrefs.allowDecorativeMotion) 1.13f else 1f,
-                                animationSpec = KhataMotion.tabBounceSpring(animPrefs),
-                                label = "navIconScale_${dest.route}"
-                            )
-                            val iconOffsetYState = animateFloatAsState(
-                                targetValue = if (selected && animPrefs.allowDecorativeMotion) -3f else 0f,
-                                animationSpec = KhataMotion.tabBounceSpring(animPrefs),
-                                label = "navIconOffset_${dest.route}"
-                            )
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = { navigateTopLevel(dest.route) },
-                                interactionSource = tabInteraction,
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = dest.label,
-                                        modifier = Modifier.graphicsLayer {
-                                            val s = iconScaleState.value
-                                            scaleX = s
-                                            scaleY = s
-                                            translationY = iconOffsetYState.value
-                                        }
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = dest.label,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                                        ),
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                ),
-                                modifier = Modifier
-                                    .pressScale(tabInteraction, pressedScale = 0.90f)
-                                    .testTag(dest.testTag)
-                            )
-                        }
-                    }
-                }
+                )
             }
             }
         }

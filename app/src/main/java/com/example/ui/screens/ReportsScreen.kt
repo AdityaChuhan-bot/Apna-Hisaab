@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,12 +11,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Inventory2
@@ -26,12 +23,9 @@ import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material.icons.outlined.TableChart
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,12 +56,13 @@ import com.example.ui.components.KhataPullToRefreshBox
 import com.example.ui.components.KhataTopAppBar
 import com.example.ui.components.LocalBottomBarScrollConnection
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.glass.GlassButton
+import com.example.ui.components.glass.GlassButtonVariant
 import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataNumericTypography
 import com.example.ui.theme.KhataTokens
 import com.example.ui.theme.LocalKhataColors
-import com.example.ui.theme.pressScale
 import com.example.ui.theme.springScrollReveal
 import com.example.ui.theme.staggeredReveal
 import com.example.ui.viewmodel.KhataProViewModel
@@ -205,7 +200,7 @@ fun ReportsScreen(
             start = KhataTokens.ScreenPadding,
             end = KhataTokens.ScreenPadding,
             top = KhataTokens.SpaceMd,
-            bottom = 104.dp
+            bottom = if (onBack == null) 112.dp else KhataTokens.SpaceXl
         ),
         verticalArrangement = Arrangement.spacedBy(KhataTokens.SpaceMd)
     ) {
@@ -216,65 +211,50 @@ fun ReportsScreen(
         }
 
         item {
-            val billsInteraction = remember { MutableInteractionSource() }
-            val stockInteraction = remember { MutableInteractionSource() }
-            val upiInteraction = remember { MutableInteractionSource() }
             Row(
                 modifier = Modifier.fillMaxWidth().staggeredReveal(0),
                 horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpaceSm)
             ) {
-                OutlinedButton(
+                GlassButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onOpenBilling()
                     },
-                    interactionSource = billsInteraction,
-                    shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                    variant = GlassButtonVariant.TINTED,
+                    leadingIcon = Icons.Outlined.Receipt,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(KhataTokens.ButtonHeight)
-                        .pressScale(billsInteraction)
-                        .testTag("reports_open_billing"),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                        .testTag("reports_open_billing")
                 ) {
-                    Icon(Icons.Outlined.Receipt, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
                     Text("Bills", style = MaterialTheme.typography.labelMedium)
                 }
-                OutlinedButton(
+                GlassButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onOpenInventory()
                     },
-                    interactionSource = stockInteraction,
-                    shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                    variant = GlassButtonVariant.TINTED,
+                    leadingIcon = Icons.Outlined.Inventory2,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(KhataTokens.ButtonHeight)
-                        .pressScale(stockInteraction)
-                        .testTag("reports_open_inventory"),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                        .testTag("reports_open_inventory")
                 ) {
-                    Icon(Icons.Outlined.Inventory2, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
                     Text("Stock", style = MaterialTheme.typography.labelMedium)
                 }
-                OutlinedButton(
+                GlassButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onOpenUpiQr()
                     },
-                    interactionSource = upiInteraction,
-                    shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                    variant = GlassButtonVariant.TINTED,
+                    leadingIcon = Icons.Outlined.QrCode2,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(KhataTokens.ButtonHeight)
-                        .pressScale(upiInteraction)
-                        .testTag("reports_open_upi"),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                        .testTag("reports_open_upi")
                 ) {
-                    Icon(Icons.Outlined.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
                     Text("UPI QR", style = MaterialTheme.typography.labelMedium)
                 }
             }
@@ -377,30 +357,24 @@ fun ReportsScreen(
         }
 
         item {
-            val pdfInteraction = remember { MutableInteractionSource() }
-            val csvInteraction = remember { MutableInteractionSource() }
-            val printInteraction = remember { MutableInteractionSource() }
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpaceSm)) {
-                Button(
+                GlassButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         viewModel.generateBusinessReportPdf(category.label, periodLabel, filteredTxns) { pdf ->
                             CommunicationUtils.shareFile(context, pdf, "application/pdf", "Share PDF Report")
                         }
                     },
-                    interactionSource = pdfInteraction,
-                    shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                    variant = GlassButtonVariant.PRIMARY,
+                    leadingIcon = Icons.Outlined.PictureAsPdf,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(KhataTokens.ButtonHeight)
-                        .pressScale(pdfInteraction)
                         .testTag("export_pdf_report_button")
                 ) {
-                    Icon(Icons.Outlined.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
                     Text("PDF")
                 }
-                OutlinedButton(
+                GlassButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         viewModel.exportCsv(
@@ -410,34 +384,27 @@ fun ReportsScreen(
                             CommunicationUtils.shareFile(context, csv, "text/csv", "Share CSV Report")
                         }
                     },
-                    interactionSource = csvInteraction,
-                    shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                    variant = GlassButtonVariant.OUTLINE,
+                    leadingIcon = Icons.Outlined.TableChart,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     modifier = Modifier
                         .weight(1f)
-                        .height(KhataTokens.ButtonHeight)
-                        .pressScale(csvInteraction)
                         .testTag("export_csv_report_button")
                 ) {
-                    Icon(Icons.Outlined.TableChart, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
                     Text("CSV")
                 }
-                OutlinedButton(
+                GlassButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         viewModel.generateBusinessReportPdf(category.label, periodLabel, filteredTxns) { pdf ->
                             viewModel.pdfGenerator.printPdfFile(context, pdf, "Apna Hisaab Report - $periodLabel")
                         }
                     },
-                    interactionSource = printInteraction,
-                    shape = RoundedCornerShape(KhataTokens.ControlRadius),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(KhataTokens.ButtonHeight)
-                        .pressScale(printInteraction)
+                    variant = GlassButtonVariant.OUTLINE,
+                    leadingIcon = Icons.Outlined.Print,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
+                    modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Outlined.Print, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
                     Text("Print")
                 }
             }
