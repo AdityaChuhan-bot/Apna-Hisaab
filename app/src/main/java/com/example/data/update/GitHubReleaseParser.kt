@@ -11,13 +11,13 @@ sealed interface ReleaseParseResult {
 }
 
 /**
- * Parses responses from `https://api.github.com/repos/AdityaChuhan-bot/Len-Den/releases/latest`
+ * Parses responses from `https://api.github.com/repos/AdityaChuhan-bot/Apna-Hisaab/releases/latest`
  * and strictly validates that APK download URLs originate over HTTPS from verified GitHub hosts.
  */
 object GitHubReleaseParser {
 
     const val REPO_OWNER = "AdityaChuhan-bot"
-    const val REPO_NAME = "Len-Den"
+    const val REPO_NAME = "Apna-Hisaab"
     const val LATEST_RELEASE_API_URL =
         "https://api.github.com/repos/$REPO_OWNER/$REPO_NAME/releases/latest"
 
