@@ -47,6 +47,7 @@ class AppUpdateCheckerTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         settingsDataStore = SettingsDataStore(context)
+        runBlocking { settingsDataStore.clearUpdateCheckState() }
         File(context.cacheDir, AppUpdateManager.UPDATES_SUBDIR).deleteRecursively()
     }
 
@@ -95,7 +96,7 @@ class AppUpdateCheckerTest {
             name = "Apna Hisaab 1.2.0",
             body = "- Faster ledger search\n- Bug fixes",
             assetName = "Apna-Hisaab-v1.2.0-release.apk",
-            downloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/v1.2.0/Apna-Hisaab-v1.2.0-release.apk",
+            downloadUrl = "https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases/download/v1.2.0/Apna-Hisaab-v1.2.0-release.apk",
             size = 18_432_000L
         )
         val parsed = GitHubReleaseParser.parseLatestReleaseJson(semVerJson)
@@ -111,7 +112,7 @@ class AppUpdateCheckerTest {
             name = "Apna Hisaab Latest APK",
             body = "Automated debug build",
             assetName = "Apna-Hisaab-latest.apk",
-            downloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/build-42/Apna-Hisaab-latest.apk",
+            downloadUrl = "https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases/download/build-42/Apna-Hisaab-latest.apk",
             size = 22_000_000L
         )
         val parsedCi = GitHubReleaseParser.parseLatestReleaseJson(ciJson)
@@ -130,12 +131,12 @@ class AppUpdateCheckerTest {
             name = "No APK",
             body = "Notes",
             assetName = "checksums.txt",
-            downloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/v1.3.0/checksums.txt"
+            downloadUrl = "https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases/download/v1.3.0/checksums.txt"
         )
         assertTrue(GitHubReleaseParser.parseLatestReleaseJson(noApkJson) is ReleaseParseResult.Failure)
 
         // Untrusted non-GitHub host or insecure HTTP
-        assertFalse(GitHubReleaseParser.isTrustedGitHubApkUrl("http://github.com/AdityaChuhan-bot/Khatapro/releases/download/v1.2.0/app.apk"))
+        assertFalse(GitHubReleaseParser.isTrustedGitHubApkUrl("http://github.com/AdityaChuhan-bot/Apna-Hisaab/releases/download/v1.2.0/app.apk"))
         assertFalse(GitHubReleaseParser.isTrustedGitHubApkUrl("https://evil.example.com/ApnaHisaab.apk"))
         assertFalse(GitHubReleaseParser.isTrustedGitHubApkUrl("https://github.com/OtherUser/OtherRepo/releases/download/v1.2.0/app.apk"))
         assertTrue(GitHubReleaseParser.isTrustedGitHubApkUrl("https://objects.githubusercontent.com/github-production-release-asset/123", allowRedirectHosts = true))
@@ -188,7 +189,7 @@ class AppUpdateCheckerTest {
             name = "Apna Hisaab v1.5.0",
             body = "Liquid glass polish & update checker",
             assetName = "Apna-Hisaab-v1.5.0.apk",
-            downloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/v1.5.0/Apna-Hisaab-v1.5.0.apk"
+            downloadUrl = "https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases/download/v1.5.0/Apna-Hisaab-v1.5.0.apk"
         )
         val fakeClient = FakeReleaseHttpClient(ReleaseFetchResponse.Success(releaseJson))
         val fakeNet = FakeConnectivityObserver(online = true)
@@ -231,7 +232,7 @@ class AppUpdateCheckerTest {
                 name = "Apna Hisaab v1.6.0",
                 body = "New features",
                 assetName = "Apna-Hisaab-v1.6.0.apk",
-                downloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/v1.6.0/Apna-Hisaab-v1.6.0.apk"
+                downloadUrl = "https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases/download/v1.6.0/Apna-Hisaab-v1.6.0.apk"
             )
         )
         val newer = manager.checkForUpdates(force = false)
@@ -247,7 +248,7 @@ class AppUpdateCheckerTest {
             name = "Apna Hisaab v1.0.0",
             body = "Current release",
             assetName = "Apna-Hisaab-v1.0.0.apk",
-            downloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/v1.0.0/Apna-Hisaab-v1.0.0.apk"
+            downloadUrl = "https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases/download/v1.0.0/Apna-Hisaab-v1.0.0.apk"
         )
         val fakeClient = FakeReleaseHttpClient(ReleaseFetchResponse.Success(sameVersionJson))
         val fakeNet = FakeConnectivityObserver(online = true)
@@ -273,7 +274,7 @@ class AppUpdateCheckerTest {
             name = "Apna Hisaab v1.7.0",
             body = "Connectivity return release",
             assetName = "Apna-Hisaab-v1.7.0.apk",
-            downloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/v1.7.0/Apna-Hisaab-v1.7.0.apk"
+            downloadUrl = "https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases/download/v1.7.0/Apna-Hisaab-v1.7.0.apk"
         )
         val fakeClient = FakeReleaseHttpClient(ReleaseFetchResponse.Success(releaseJson))
         val fakeNet = FakeConnectivityObserver(online = false)
@@ -314,10 +315,10 @@ class AppUpdateCheckerTest {
             releaseName = "Apna Hisaab v1.5.0",
             releaseNotes = "Release notes",
             apkAssetName = "Apna-Hisaab-v1.5.0.apk",
-            apkDownloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/v1.5.0/Apna-Hisaab-v1.5.0.apk",
+            apkDownloadUrl = "https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases/download/v1.5.0/Apna-Hisaab-v1.5.0.apk",
             apkSizeBytes = 1024L,
             publishedAt = "2026-03-01T10:00:00Z",
-            htmlUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/tag/v1.5.0"
+            htmlUrl = "https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases/tag/v1.5.0"
         )
 
         // Case A: APK fails package verification -> must delete file and return Failed
@@ -367,10 +368,10 @@ class AppUpdateCheckerTest {
             releaseName = "Apna Hisaab 1.2.3",
             releaseNotes = "Fixes",
             apkAssetName = "Apna-Hisaab.apk",
-            apkDownloadUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/download/v1.2.3/Apna-Hisaab.apk",
+            apkDownloadUrl = "https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases/download/v1.2.3/Apna-Hisaab.apk",
             apkSizeBytes = 1000L,
             publishedAt = "2026-03-01T10:00:00Z",
-            htmlUrl = "https://github.com/AdityaChuhan-bot/Khatapro/releases/tag/v1.2.3"
+            htmlUrl = "https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases/tag/v1.2.3"
         )
 
         val appShadow = Shadows.shadowOf(context as android.app.Application)
@@ -444,7 +445,7 @@ class AppUpdateCheckerTest {
               "body": "$escapedBody",
               "draft": false,
               "published_at": "2026-03-01T12:00:00Z",
-              "html_url": "https://github.com/AdityaChuhan-bot/Khatapro/releases/tag/$tag",
+              "html_url": "https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases/tag/$tag",
               "assets": [
                 {
                   "name": "$assetName",
