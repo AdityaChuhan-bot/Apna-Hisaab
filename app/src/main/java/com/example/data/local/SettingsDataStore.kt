@@ -341,4 +341,20 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.LAST_NOTIFIED_UPDATE_TAG] = tagName.trim()
         }
     }
+
+    /** Clears update-check cache/state for deterministic test setup and reset flows. */
+    suspend fun clearUpdateCheckState() {
+        context.khataProDataStore.edit { prefs ->
+            prefs.remove(Keys.LAST_UPDATE_CHECK_MILLIS)
+            prefs.remove(Keys.LAST_NOTIFIED_UPDATE_TAG)
+            prefs.remove(Keys.CACHED_RELEASE_TAG)
+            prefs.remove(Keys.CACHED_RELEASE_NAME)
+            prefs.remove(Keys.CACHED_RELEASE_NOTES)
+            prefs.remove(Keys.CACHED_RELEASE_APK_NAME)
+            prefs.remove(Keys.CACHED_RELEASE_APK_URL)
+            prefs.remove(Keys.CACHED_RELEASE_APK_SIZE)
+            prefs.remove(Keys.CACHED_RELEASE_PUBLISHED_AT)
+            prefs.remove(Keys.CACHED_RELEASE_HTML_URL)
+        }
+    }
 }
