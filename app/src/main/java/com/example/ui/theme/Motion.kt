@@ -388,29 +388,29 @@ fun Modifier.springScaleEntrance(
 }
 
 /**
- * Preference-aware GPU-accelerated reveal for screen sections.
- * Uses a single Animatable driving alpha, translationY, and subtle scale in the draw phase only.
- * Completely skipped (zero delay, zero Animatable) when Animations are OFF or Reduce Motion is ON.
+ * Lightweight section reveal restricted to the top 3 above-the-fold sections.
+ * Avoids heavy scale layers and skips Animatable/coroutine allocations for lower sections
+ * so screens open crisply without frame drops.
  */
 fun Modifier.staggeredReveal(
     index: Int,
-    stepDelayMs: Int = 26,
-    slideOffset: Dp = 14.dp
+    stepDelayMs: Int = 20,
+    slideOffset: Dp = 8.dp
 ): Modifier = composed {
     val prefs = LocalAnimationPreferences.current
-    if (!prefs.allowDecorativeMotion) return@composed this
+    if (!prefs.allowDecorativeMotion || index > 2) return@composed this
 
     val density = LocalDensity.current
     val initialOffsetPx = remember(density, slideOffset) { with(density) { slideOffset.toPx() } }
     val progress = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        val rawDelay = (index.coerceAtLeast(0) * stepDelayMs).coerceAtMost(120)
+        val rawDelay = (index.coerceAtLeast(0) * stepDelayMs).coerceAtMost(60)
         val scaledDelay = prefs.duration(rawDelay, essential = false)
         if (scaledDelay > 0) delay(scaledDelay.toLong())
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = KhataMotion.revealSpring(prefs)
+            animationSpec = KhataMotion.tweenSpec(prefs, 160, KhataMotion.EmphasizedDecelerate, essential = false)
         )
     }
 
@@ -418,40 +418,16 @@ fun Modifier.staggeredReveal(
         val p = progress.value
         this.alpha = p.coerceIn(0f, 1f)
         this.translationY = initialOffsetPx * (1f - p)
-        val s = 0.97f + 0.03f * p
-        this.scaleX = s
-        this.scaleY = s
     }
 }
 
 /**
- * Lightweight preference-aware scroll-in reveal for LazyColumn items.
- * Uses a single fast tween Animatable read in draw phase only (zero multi-coroutine storms on fling).
+ * Zero-overhead scroll reveal for LazyColumn items.
+ * Previously allocated per-row Animatable + LaunchedEffect + graphicsLayer during flings;
+ * now returns immediately so long ledger lists scroll at a locked 60–120fps.
  */
+@Suppress("UNUSED_PARAMETER")
 fun Modifier.springScrollReveal(
     slideOffset: Dp = 10.dp,
     initialScale: Float = 0.985f
-): Modifier = composed {
-    val prefs = LocalAnimationPreferences.current
-    if (!prefs.allowDecorativeMotion) return@composed this
-
-    val density = LocalDensity.current
-    val initialOffsetPx = remember(density, slideOffset) { with(density) { slideOffset.toPx() } }
-    val progress = remember { Animatable(0f) }
-
-    LaunchedEffect(Unit) {
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = KhataMotion.tweenSpec(prefs, 180, KhataMotion.EmphasizedDecelerate, essential = false)
-        )
-    }
-
-    this.graphicsLayer {
-        val p = progress.value
-        this.alpha = (0.35f + 0.65f * p).coerceIn(0f, 1f)
-        this.translationY = initialOffsetPx * (1f - p)
-        val s = initialScale + (1f - initialScale) * p
-        this.scaleX = s
-        this.scaleY = s
-    }
-}
+): Modifier = this

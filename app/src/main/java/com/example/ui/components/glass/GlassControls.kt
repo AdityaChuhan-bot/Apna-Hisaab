@@ -173,12 +173,8 @@ fun GlassButton(
         Row(
             modifier = Modifier
                 .liquidGlassRefraction(
-                    highlightTop = if (variant == GlassButtonVariant.PRIMARY || variant == GlassButtonVariant.DANGER) {
-                        Color.White.copy(alpha = 0.22f)
-                    } else {
-                        khataColors.glassHighlightTop
-                    },
-                    highlightBottom = khataColors.glassHighlightBottom,
+                    highlightTop = Color.Transparent,
+                    highlightBottom = Color.Transparent,
                     isDark = khataColors.isDark
                 )
                 .padding(contentPadding),
@@ -266,10 +262,8 @@ fun GlassIconButton(
 }
 
 /**
- * Apple Liquid Glass inspired capsule switch supporting both tap and live horizontal
- * drag-to-slide. Features a recessed carved-glass track, glossy active liquid fill,
- * and a glass droplet thumb that morphs into a crystal-clear refracting magnifying
- * lens on press or drag, with velocity-driven squash & stretch and a 48.dp touch target.
+ * Clean frosted capsule switch supporting both tap and live horizontal drag-to-slide.
+ * Zero glare domes, zero redundant animation churn, 48.dp touch target.
  */
 @Composable
 fun GlassSwitch(
@@ -288,7 +282,6 @@ fun GlassSwitch(
 
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     var isDragging by remember { mutableStateOf(false) }
-    var dragVelocity by remember { mutableFloatStateOf(0f) }
 
     val targetFraction = dragFraction ?: if (checked) 1f else 0f
     val thumbOffsetFraction by animateFloatAsState(
@@ -296,28 +289,18 @@ fun GlassSwitch(
         animationSpec = if (isDragging || !animPrefs.allowEssentialMotion) {
             snap()
         } else if (animPrefs.reduceMotion) {
-            KhataMotion.tweenSpec(animPrefs, 120, essential = true)
+            KhataMotion.tweenSpec(animPrefs, 110, essential = true)
         } else {
-            spring(dampingRatio = 0.68f, stiffness = 460f)
+            spring(dampingRatio = 0.78f, stiffness = 480f)
         },
         label = "glassSwitchThumbPos"
     )
 
     val isLensActive = enabled && (isPressed || isDragging) && animPrefs.allowDecorativeMotion
     val lensClarity by animateFloatAsState(
-        targetValue = if (isLensActive) 1f else 0f,
-        animationSpec = if (!animPrefs.allowEssentialMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 520f),
+        targetValue = if (isLensActive) 0.90f else 0f,
+        animationSpec = if (!animPrefs.allowEssentialMotion) snap() else spring(dampingRatio = 0.80f, stiffness = 500f),
         label = "glassSwitchLensClarity"
-    )
-
-    val squashFactor by animateFloatAsState(
-        targetValue = if (isDragging && animPrefs.allowDecorativeMotion) {
-            (abs(dragVelocity) / 28f).coerceIn(0f, 0.08f)
-        } else {
-            0f
-        },
-        animationSpec = KhataMotion.tweenSpec(animPrefs, 100, essential = true),
-        label = "glassSwitchSquash"
     )
 
     val offTrack = uncheckedTrackColor ?: if (khataColors.isDark) GlassSwitchTrackOffDark else GlassSwitchTrackOffLight
@@ -328,13 +311,14 @@ fun GlassSwitch(
     val innerPad = 3.dp
     val restThumbW = 24.dp
     val restThumbH = 24.dp
-    val lensThumbW = 36.dp
-    val lensThumbH = 28.dp
+    val lensThumbW = 34.dp
+    val lensThumbH = 26.dp
     val density = LocalDensity.current
     val trackWPx = remember(density) { with(density) { trackW.toPx() } }
     val trackHPx = remember(density) { with(density) { trackH.toPx() } }
     val innerPadPx = remember(density) { with(density) { innerPad.toPx() } }
-    val travelPx = remember(density) { (trackWPx - innerPadPx * 2f - with(density) { restThumbW.toPx() }).coerceAtLeast(1f) }
+    val restThumbWPx = remember(density) { with(density) { restThumbW.toPx() } }
+    val travelPx = remember(density) { (trackWPx - innerPadPx * 2f - restThumbWPx).coerceAtLeast(1f) }
 
     Box(
         modifier = modifier
@@ -360,12 +344,10 @@ fun GlassSwitch(
                         currentFrac = if (checked) 1f else 0f
                         dragFraction = currentFrac
                         lastDragDelta = 0f
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     },
                     onDragCancel = {
                         isDragging = false
                         dragFraction = null
-                        dragVelocity = 0f
                     },
                     onDragEnd = {
                         val finalChecked = when {
@@ -375,7 +357,6 @@ fun GlassSwitch(
                         }
                         isDragging = false
                         dragFraction = null
-                        dragVelocity = 0f
                         if (finalChecked != checked) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onCheckedChange(finalChecked)
@@ -384,7 +365,6 @@ fun GlassSwitch(
                     onHorizontalDrag = { change, dragAmount ->
                         change.consume()
                         lastDragDelta = dragAmount
-                        dragVelocity = dragAmount
                         currentFrac = (currentFrac + dragAmount / travelPx).coerceIn(0f, 1f)
                         dragFraction = currentFrac
                     }
@@ -395,16 +375,14 @@ fun GlassSwitch(
     ) {
         Canvas(
             modifier = Modifier
-                .width(trackW + 10.dp)
-                .height(trackH + 10.dp)
-                .graphicsLayer { clip = false }
+                .width(trackW + 8.dp)
+                .height(trackH + 8.dp)
         ) {
             val trackLeft = (size.width - trackWPx) / 2f
             val trackTop = (size.height - trackHPx) / 2f
             val trackSize = Size(trackWPx, trackHPx)
             val trackRadius = trackHPx / 2f
 
-            // Helper to render track + glossy active liquid fill
             fun drawSwitchTrack(activeFrac: Float) {
                 val trackTint = lerpColor(baseTrackColor, checkedTrackColor, activeFrac * 0.25f)
                 drawRecessedGlassTrack(
@@ -420,7 +398,7 @@ fun GlassSwitch(
                         topLeft = Offset(trackLeft, trackTop),
                         fillSize = Size(fillW, trackHPx),
                         cornerRadiusPx = trackRadius,
-                        accentColor = checkedTrackColor.copy(alpha = (0.35f + 0.65f * activeFrac).coerceIn(0f, 1f)),
+                        accentColor = checkedTrackColor.copy(alpha = (0.40f + 0.60f * activeFrac).coerceIn(0f, 1f)),
                         isDark = khataColors.isDark
                     )
                 }
@@ -428,28 +406,22 @@ fun GlassSwitch(
 
             drawSwitchTrack(thumbOffsetFraction)
 
-            // Compute droplet lens dimensions & center along track travel
-            val baseThumbW = GlassLensOptics.lerp(restThumbW.toPx(), lensThumbW.toPx(), lensClarity)
-            val baseThumbH = GlassLensOptics.lerp(restThumbH.toPx(), lensThumbH.toPx(), lensClarity)
-            val effW = baseThumbW * (1f + squashFactor)
-            val effH = baseThumbH * (1f - squashFactor * 0.6f)
-            val restCenterMin = trackLeft + innerPadPx + restThumbW.toPx() / 2f
-            val centerX = restCenterMin + travelPx * thumbOffsetFraction
-            val centerY = size.height / 2f - 1.dp.toPx() * lensClarity
+            val effW = GlassLensOptics.lerp(restThumbWPx, lensThumbW.toPx(), lensClarity)
+            val effH = GlassLensOptics.lerp(restThumbH.toPx(), lensThumbH.toPx(), lensClarity)
+            val centerX = trackLeft + innerPadPx + restThumbWPx / 2f + travelPx * thumbOffsetFraction
+            val centerY = size.height / 2f
             val lensTopLeft = Offset(centerX - effW / 2f, centerY - effH / 2f)
             val lensSize = Size(effW, effH)
             val lensRadius = effH / 2f
 
-            // Grounded contact shadow beneath the glass droplet
-            val shadowDrop = GlassLensOptics.lerp(2.2.dp.toPx(), 4.2.dp.toPx(), lensClarity)
+            // Subtle even shadow for separation without floating-light glare
             drawRoundRect(
-                color = khataColors.glassShadow.copy(alpha = if (khataColors.isDark) 0.42f else 0.22f),
-                topLeft = Offset(lensTopLeft.x + 1.dp.toPx(), lensTopLeft.y + shadowDrop),
-                size = Size((lensSize.width - 2.dp.toPx()).coerceAtLeast(2f), lensSize.height),
+                color = khataColors.glassShadow.copy(alpha = if (khataColors.isDark) 0.28f else 0.14f),
+                topLeft = Offset(lensTopLeft.x, lensTopLeft.y + 1.5.dp.toPx()),
+                size = lensSize,
                 cornerRadius = CornerRadius(lensRadius, lensRadius)
             )
 
-            // Optical Liquid Glass droplet thumb with magnified track edge refraction inside
             drawLiquidGlassLens(
                 topLeft = lensTopLeft,
                 lensSize = lensSize,
@@ -457,7 +429,7 @@ fun GlassSwitch(
                 lensClarity = lensClarity,
                 isDark = khataColors.isDark,
                 underlay = {
-                    scale(scaleX = 1.18f, scaleY = 1.28f, pivot = Offset(centerX, size.height / 2f)) {
+                    scale(scaleX = 1.12f, scaleY = 1.20f, pivot = Offset(centerX, centerY)) {
                         drawSwitchTrack(thumbOffsetFraction)
                     }
                 }
@@ -602,10 +574,9 @@ fun GlassSearchBar(
 
 /**
  * True optical Liquid Glass Slider with a carved recessed glass track, glossy active
- * liquid column fill, recessed step bead dots, and a translucent droplet thumb that
- * morphs into a crystal-clear magnifying lens on press or drag (revealing a vertically
- * magnified view of the track and fill refracted through the glass), chromatic Fresnel rim,
- * velocity squash & stretch, haptic ticks, and an accessible 48.dp touch target.
+ * Clean, glare-free frosted Slider with a calm recessed track, flat satin active fill,
+ * optional step dots, and a translucent droplet thumb that expands gently on press/drag
+ * to show the magnified track underneath. No fake white light above the slider.
  */
 @Composable
 fun GlassSlider(
@@ -623,7 +594,6 @@ fun GlassSlider(
     val haptic = LocalHapticFeedback.current
     var isDragging by remember { mutableStateOf(false) }
     var isPressed by remember { mutableStateOf(false) }
-    var dragVelocity by remember { mutableFloatStateOf(0f) }
     var lastStepIndex by remember { mutableIntStateOf(-1) }
 
     val span = (valueRange.endInclusive - valueRange.start).takeIf { it > 0f } ?: 1f
@@ -633,34 +603,18 @@ fun GlassSlider(
         animationSpec = if (isDragging || !animPrefs.allowEssentialMotion) {
             snap()
         } else if (animPrefs.reduceMotion) {
-            KhataMotion.tweenSpec(animPrefs, 120, essential = true)
+            KhataMotion.tweenSpec(animPrefs, 110, essential = true)
         } else {
-            spring(dampingRatio = 0.72f, stiffness = 480f)
+            spring(dampingRatio = 0.80f, stiffness = 480f)
         },
         label = "glassSliderFraction"
     )
 
     val isLensActive = enabled && (isDragging || isPressed) && animPrefs.allowDecorativeMotion
     val lensClarity by animateFloatAsState(
-        targetValue = if (isLensActive) 1.0f else 0.14f,
-        animationSpec = if (!animPrefs.allowEssentialMotion) {
-            snap()
-        } else if (isLensActive) {
-            spring(dampingRatio = 0.66f, stiffness = 500f)
-        } else {
-            spring(dampingRatio = 0.76f, stiffness = 420f)
-        },
+        targetValue = if (isLensActive) 0.90f else 0f,
+        animationSpec = if (!animPrefs.allowEssentialMotion) snap() else spring(dampingRatio = 0.78f, stiffness = 460f),
         label = "glassSliderLensClarity"
-    )
-
-    val squashFactor by animateFloatAsState(
-        targetValue = if (isDragging && animPrefs.allowDecorativeMotion) {
-            (abs(dragVelocity) / 26f).coerceIn(0f, 0.09f)
-        } else {
-            0f
-        },
-        animationSpec = KhataMotion.tweenSpec(animPrefs, 95, essential = true),
-        label = "glassSliderSquash"
     )
 
     fun quantizeWithStep(rawNormalized: Float): Pair<Float, Int> {
@@ -681,7 +635,6 @@ fun GlassSlider(
             .fillMaxWidth()
             .heightIn(min = KhataTokens.MinTouchTarget)
             .alpha(if (enabled) 1f else 0.50f)
-            .graphicsLayer { clip = false }
             .semantics {
                 progressBarRangeInfo = ProgressBarRangeInfo(
                     current = value.coerceIn(valueRange.start, valueRange.endInclusive),
@@ -723,27 +676,22 @@ fun GlassSlider(
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
                         isDragging = true
-                        dragVelocity = 0f
                         val usableW = (size.width - edgePadPx * 2f).coerceAtLeast(1f)
                         val frac = ((offset.x - edgePadPx) / usableW).coerceIn(0f, 1f)
                         val (_, stepIdx) = quantizeWithStep(frac)
                         lastStepIndex = stepIdx
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                     },
                     onDragEnd = {
                         isDragging = false
-                        dragVelocity = 0f
                         lastStepIndex = -1
                         onValueChangeFinished?.invoke()
                     },
                     onDragCancel = {
                         isDragging = false
-                        dragVelocity = 0f
                         lastStepIndex = -1
                     },
-                    onHorizontalDrag = { change, dragAmount ->
+                    onHorizontalDrag = { change, _ ->
                         change.consume()
-                        dragVelocity = dragAmount
                         val usableW = (size.width - edgePadPx * 2f).coerceAtLeast(1f)
                         val frac = ((change.position.x - edgePadPx) / usableW).coerceIn(0f, 1f)
                         val (nextVal, stepIdx) = quantizeWithStep(frac)
@@ -758,18 +706,17 @@ fun GlassSlider(
         contentAlignment = Alignment.Center
     ) {
         val density = LocalDensity.current
-        val trackHPx = with(density) { 8.dp.toPx() }
-        val edgePadPx = with(density) { 16.dp.toPx() }
-        val restThumbWPx = with(density) { 32.dp.toPx() }
-        val restThumbHPx = with(density) { 22.dp.toPx() }
-        val lensThumbWPx = with(density) { 48.dp.toPx() }
-        val lensThumbHPx = with(density) { 32.dp.toPx() }
+        val trackHPx = remember(density) { with(density) { 8.dp.toPx() } }
+        val edgePadPx = remember(density) { with(density) { 16.dp.toPx() } }
+        val restThumbWPx = remember(density) { with(density) { 30.dp.toPx() } }
+        val restThumbHPx = remember(density) { with(density) { 20.dp.toPx() } }
+        val lensThumbWPx = remember(density) { with(density) { 42.dp.toPx() } }
+        val lensThumbHPx = remember(density) { with(density) { 28.dp.toPx() } }
 
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(KhataTokens.MinTouchTarget)
-                .graphicsLayer { clip = false }
         ) {
             val centerY = size.height / 2f
             val trackTop = centerY - trackHPx / 2f
@@ -797,7 +744,6 @@ fun GlassSlider(
                     )
                 }
 
-                // Recessed glass step beads when stepped
                 if (steps > 0) {
                     val divisions = steps + 1
                     val dotRadius = 2.dp.toPx()
@@ -806,11 +752,11 @@ fun GlassSlider(
                         val isPassed = dotX <= fillEnd
                         drawCircle(
                             color = if (isPassed) {
-                                Color.White.copy(alpha = 0.72f)
+                                Color.White.copy(alpha = 0.65f)
                             } else if (khataColors.isDark) {
-                                Color.White.copy(alpha = 0.30f)
+                                Color.White.copy(alpha = 0.28f)
                             } else {
-                                Color(0xFF0F1F3D).copy(alpha = 0.20f)
+                                Color(0xFF0F1F3D).copy(alpha = 0.18f)
                             },
                             radius = dotRadius,
                             center = Offset(dotX, centerY)
@@ -819,25 +765,19 @@ fun GlassSlider(
                 }
             }
 
-            // Base track + active liquid fill
             drawTrackAndLiquid(animatedFraction)
 
-            // Optical Liquid Glass droplet thumb (magnifies & refracts track when pressed/dragged)
-            val rawW = GlassLensOptics.lerp(restThumbWPx, lensThumbWPx, ((lensClarity - 0.14f) / 0.86f).coerceIn(0f, 1f))
-            val rawH = GlassLensOptics.lerp(restThumbHPx, lensThumbHPx, ((lensClarity - 0.14f) / 0.86f).coerceIn(0f, 1f))
-            val effW = rawW * (1f + squashFactor)
-            val effH = rawH * (1f - squashFactor * 0.65f)
-            val liftY = GlassLensOptics.lerp(0f, 1.5.dp.toPx(), lensClarity)
-            val lensTopLeft = Offset(thumbCenterX - effW / 2f, centerY - effH / 2f - liftY)
+            val effW = GlassLensOptics.lerp(restThumbWPx, lensThumbWPx, lensClarity)
+            val effH = GlassLensOptics.lerp(restThumbHPx, lensThumbHPx, lensClarity)
+            val lensTopLeft = Offset(thumbCenterX - effW / 2f, centerY - effH / 2f)
             val lensSize = Size(effW, effH)
             val lensRadius = effH / 2f
 
-            // Grounded shadow beneath droplet
-            val shadowDrop = GlassLensOptics.lerp(2.5.dp.toPx(), 5.dp.toPx(), lensClarity)
+            // Subtle grounded shadow without bright overhead glare
             drawRoundRect(
-                color = khataColors.glassShadow.copy(alpha = if (khataColors.isDark) 0.42f else 0.22f),
-                topLeft = Offset(lensTopLeft.x + 1.5.dp.toPx(), lensTopLeft.y + shadowDrop),
-                size = Size((lensSize.width - 3.dp.toPx()).coerceAtLeast(2f), lensSize.height),
+                color = khataColors.glassShadow.copy(alpha = if (khataColors.isDark) 0.30f else 0.14f),
+                topLeft = Offset(lensTopLeft.x, lensTopLeft.y + 1.5.dp.toPx()),
+                size = lensSize,
                 cornerRadius = CornerRadius(lensRadius, lensRadius)
             )
 
@@ -848,7 +788,7 @@ fun GlassSlider(
                 lensClarity = lensClarity,
                 isDark = khataColors.isDark,
                 underlay = {
-                    scale(scaleX = 1.0f, scaleY = 1.48f, pivot = Offset(thumbCenterX, centerY)) {
+                    scale(scaleX = 1.0f, scaleY = 1.35f, pivot = Offset(thumbCenterX, centerY)) {
                         drawTrackAndLiquid(animatedFraction)
                     }
                 }
@@ -889,10 +829,10 @@ fun GlassFAB(
         fillColor = fabSurface,
         border = BorderStroke(1.dp, borderBrush),
         blurRadius = 12.dp,
-        shadowElevation = 8.dp,
+        shadowElevation = 6.dp,
         shadowColor = khataColors.heroShadow,
         isDark = true,
-        highlightTop = Color.White.copy(alpha = 0.28f),
+        highlightTop = Color.Transparent,
         highlightBottom = Color.Transparent,
         modifier = modifier
             .pressScale(interactionSource, pressedScale = 0.92f)

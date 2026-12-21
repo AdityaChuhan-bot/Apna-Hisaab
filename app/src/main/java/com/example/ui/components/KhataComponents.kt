@@ -200,25 +200,10 @@ fun LiquidGlassBackdrop(
                         radius = platinumRadius
                     )
 
-                    // Subtle lower-right Material You dock bloom so the floating bottom navigation glows softly
-                    val dockBloomCenter = Offset(w * 0.76f, h * 0.94f)
-                    val dockBloomRadius = w * 0.68f
-                    val dockBloomColor = khataColors.glassAmbientOrbPrimary.copy(
-                        alpha = khataColors.glassAmbientOrbPrimary.alpha * 0.72f
-                    )
-                    val dockBloomBrush = Brush.radialGradient(
-                        0.0f to dockBloomColor,
-                        0.52f to dockBloomColor.copy(alpha = dockBloomColor.alpha * 0.32f),
-                        1.0f to Color.Transparent,
-                        center = dockBloomCenter,
-                        radius = dockBloomRadius
-                    )
-
                     onDrawBehind {
                         drawCircle(brush = primaryBrush, radius = primaryRadius, center = primaryCenter)
                         drawCircle(brush = accentBrush, radius = accentRadius, center = accentCenter)
                         drawCircle(brush = platinumBrush, radius = platinumRadius, center = platinumCenter)
-                        drawCircle(brush = dockBloomBrush, radius = dockBloomRadius, center = dockBloomCenter)
                     }
                 }
             },
@@ -485,16 +470,8 @@ fun HeroGlassCard(
 ) {
     val khataColors = LocalKhataColors.current
     val shape = remember { RoundedCornerShape(KhataTokens.HeroRadius) }
-    val heroBorderBrush = remember(khataColors.heroBorder, khataColors.onHero) {
-        Brush.linearGradient(
-            colors = listOf(
-                khataColors.onHero.copy(alpha = 0.22f),
-                khataColors.heroBorder,
-                khataColors.onHero.copy(alpha = 0.08f)
-            ),
-            start = Offset.Zero,
-            end = Offset(800f, 600f)
-        )
+    val heroBorderBrush = remember(khataColors.heroBorder) {
+        Brush.linearGradient(colors = listOf(khataColors.heroBorder, khataColors.heroBorder))
     }
     val heroBgBrush = remember(khataColors.heroStart, khataColors.heroEnd) {
         Brush.linearGradient(
@@ -546,30 +523,9 @@ fun HeroGlassCard(
                         radius = accentRadius
                     )
 
-                    val cornerSheenBrush = Brush.linearGradient(
-                        colors = listOf(
-                            khataColors.onHero.copy(alpha = if (khataColors.isDark) 0.05f else 0.08f),
-                            Color.Transparent
-                        ),
-                        start = Offset.Zero,
-                        end = Offset(w * 0.65f, h * 0.55f)
-                    )
-                    val topRimBrush = Brush.horizontalGradient(
-                        colors = listOf(
-                            Color.Transparent,
-                            khataColors.onHero.copy(alpha = if (khataColors.isDark) 0.14f else 0.20f),
-                            Color.Transparent
-                        )
-                    )
-                    val strokePx = 1.dp.toPx()
-                    val rimStart = Offset(w * 0.08f, strokePx)
-                    val rimEnd = Offset(w * 0.92f, strokePx)
-
                     onDrawBehind {
                         drawCircle(brush = primaryMeshBrush, radius = primaryRadius, center = primaryCenter)
                         drawCircle(brush = accentMeshBrush, radius = accentRadius, center = accentCenter)
-                        drawRect(brush = cornerSheenBrush)
-                        drawLine(brush = topRimBrush, start = rimStart, end = rimEnd, strokeWidth = strokePx)
                     }
                 }
                 .padding(KhataTokens.HeroPadding),

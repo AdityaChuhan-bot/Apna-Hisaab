@@ -4,7 +4,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -13,18 +12,18 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.dp
 
 /**
- * Native Canvas optical drawing primitives for true Apple Liquid Glass-inspired
- * sliders, switches, segmented controls, and floating navigation indicators.
+ * Lightweight native Canvas drawing primitives for clean, matte-frosted
+ * translucent sliders, switches, segmented controls, and navigation pills.
  *
- * Works smoothly from Android 7 (API 24) through Android 16 (API 36) using
- * GPU-friendly clipped radial/linear gradients, Fresnel rims, chromatic edge
- * dispersion, and specular caustic arcs with zero shader crashes or blur halo artifacts.
+ * Intentionally avoids overhead light domes, white glare bars, rainbow rims,
+ * and expensive GPU shaders so controls look crisp, calm, and run at a rock-solid
+ * 60–120fps on Android 7 (API 24) through Android 16 (API 36).
  */
 internal object GlassLensOptics {
 
     /**
-     * Draws a recessed carved-glass track channel with subtle top inner shadow,
-     * translucent body, bottom lip highlight, and crisp outer hairline border.
+     * Draws a clean translucent recessed track channel with a subtle uniform hairline border.
+     * No overhead glare or bright white bottom lip.
      */
     fun DrawScope.drawRecessedGlassTrack(
         topLeft: Offset = Offset.Zero,
@@ -35,7 +34,7 @@ internal object GlassLensOptics {
     ) {
         val r = CornerRadius(cornerRadiusPx, cornerRadiusPx)
 
-        // Base translucent glass body
+        // Clean uniform translucent channel fill
         drawRoundRect(
             color = baseColor,
             topLeft = topLeft,
@@ -43,35 +42,9 @@ internal object GlassLensOptics {
             cornerRadius = r
         )
 
-        // Inner top shadow (carved recessed channel depth)
-        val innerShadowAlpha = if (isDark) 0.34f else 0.12f
-        val innerBottomLipAlpha = if (isDark) 0.10f else 0.34f
+        // Very subtle uniform inner border for crisp edge separation
         drawRoundRect(
-            brush = Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0.0f to Color.Black.copy(alpha = innerShadowAlpha),
-                    0.42f to Color.Transparent,
-                    0.78f to Color.Transparent,
-                    1.0f to Color.White.copy(alpha = innerBottomLipAlpha)
-                ),
-                startY = topLeft.y,
-                endY = topLeft.y + trackSize.height
-            ),
-            topLeft = topLeft,
-            size = trackSize,
-            cornerRadius = r
-        )
-
-        // Subtle outer bevel border (soft dark top, airy bottom lip)
-        drawRoundRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    if (isDark) Color.Black.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.09f),
-                    if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.48f)
-                ),
-                startY = topLeft.y,
-                endY = topLeft.y + trackSize.height
-            ),
+            color = if (isDark) Color(0x1FDCE9FC) else Color(0x1A0F1F3D),
             topLeft = topLeft,
             size = trackSize,
             cornerRadius = r,
@@ -80,11 +53,10 @@ internal object GlassLensOptics {
     }
 
     /**
-     * Draws an optical Liquid Glass droplet/capsule lens:
-     * - When [lensClarity] is 0f (at rest), renders a refined translucent milky-crystal capsule
-     *   with a curved specular dome, bottom caustic bounce, and crisp Fresnel rim.
-     * - When [lensClarity] approaches 1f (pressed/dragging), morphs into a crystal-clear
-     *   refracting glass bubble exposing any magnified underlying graphics drawn inside [underlay].
+     * Draws a refined, glare-free frosted translucent pill/droplet thumb:
+     * - At rest ([lensClarity] near 0f): clean soft-frosted translucent capsule with a calm hairline edge.
+     * - Pressed/dragged ([lensClarity] near 1f): smoothly turns clearly translucent so the magnified
+     *   track [underlay] shows cleanly underneath without any fake white spotlight above it.
      */
     fun DrawScope.drawLiquidGlassLens(
         topLeft: Offset,
@@ -97,182 +69,76 @@ internal object GlassLensOptics {
     ) {
         val c = lensClarity.coerceIn(0f, 1f)
         val r = CornerRadius(cornerRadiusPx, cornerRadiusPx)
-        val clip = Path().apply {
-            addRoundRect(
-                RoundRect(
-                    left = topLeft.x,
-                    top = topLeft.y,
-                    right = topLeft.x + lensSize.width,
-                    bottom = topLeft.y + lensSize.height,
-                    cornerRadius = r
+
+        if (underlay != null && c > 0.04f) {
+            val clip = Path().apply {
+                addRoundRect(
+                    RoundRect(
+                        left = topLeft.x,
+                        top = topLeft.y,
+                        right = topLeft.x + lensSize.width,
+                        bottom = topLeft.y + lensSize.height,
+                        cornerRadius = r
+                    )
                 )
-            )
-        }
-
-        // 1. Subtle chromatic/caustic outer halo when lifted into clear glass lens
-        if (c > 0.02f) {
-            drawRoundRect(
-                color = if (isDark) Color(0xFF7AA7E8).copy(alpha = 0.16f * c) else Color(0xFF0F1F3D).copy(alpha = 0.09f * c),
-                topLeft = Offset(topLeft.x - 1.dp.toPx() * c, topLeft.y + 1.5.dp.toPx() * c),
-                size = Size(lensSize.width + 2.dp.toPx() * c, lensSize.height + 2.dp.toPx() * c),
-                cornerRadius = CornerRadius(cornerRadiusPx + 1.dp.toPx() * c, cornerRadiusPx + 1.dp.toPx() * c)
-            )
-        }
-
-        // 2. Clipped optical interior
-        clipPath(clip) {
-            // Optional magnified underlay drawn inside the clear glass droplet
-            if (underlay != null && c > 0.01f) {
+            }
+            clipPath(clip) {
                 underlay()
+                drawLensBody(topLeft, lensSize, r, c, isDark, tintColor)
             }
-
-            // Glass body fill: frosted translucent white/tinted at rest -> ultra-clear glass when dragged
-            val restTopAlpha = if (isDark) 0.88f else 0.96f
-            val restMidAlpha = if (isDark) 0.72f else 0.88f
-            val restBottomAlpha = if (isDark) 0.64f else 0.82f
-
-            val clearTopAlpha = if (isDark) 0.24f else 0.34f
-            val clearMidAlpha = if (isDark) 0.06f else 0.08f
-            val clearBottomAlpha = if (isDark) 0.20f else 0.26f
-
-            val topA = lerp(restTopAlpha, clearTopAlpha, c)
-            val midA = lerp(restMidAlpha, clearMidAlpha, c)
-            val botA = lerp(restBottomAlpha, clearBottomAlpha, c)
-
-            val baseGlassWhite = if (isDark) Color(0xFFF1F6FF) else Color.White
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    colorStops = arrayOf(
-                        0.0f to baseGlassWhite.copy(alpha = topA),
-                        0.46f to baseGlassWhite.copy(alpha = midA),
-                        1.0f to baseGlassWhite.copy(alpha = botA)
-                    ),
-                    startY = topLeft.y,
-                    endY = topLeft.y + lensSize.height
-                ),
-                topLeft = topLeft,
-                size = lensSize,
-                cornerRadius = r
-            )
-
-            // Optional subtle semantic tint (e.g., emerald/red in transaction tab bar)
-            if (tintColor.alpha > 0.001f) {
-                val tintScale = lerp(1.0f, 0.52f, c)
-                drawRoundRect(
-                    color = tintColor.copy(alpha = tintColor.alpha * tintScale),
-                    topLeft = topLeft,
-                    size = lensSize,
-                    cornerRadius = r
-                )
-            }
-
-            // Inner lens curvature darkening along vertical edges (meniscus refraction thickness)
-            val edgeAlpha = lerp(if (isDark) 0.14f else 0.07f, if (isDark) 0.30f else 0.19f, c)
-            drawRoundRect(
-                brush = Brush.horizontalGradient(
-                    colorStops = arrayOf(
-                        0.0f to Color(0xFF0A162C).copy(alpha = edgeAlpha),
-                        0.16f to Color.Transparent,
-                        0.84f to Color.Transparent,
-                        1.0f to Color(0xFF0A162C).copy(alpha = edgeAlpha)
-                    ),
-                    startX = topLeft.x,
-                    endX = topLeft.x + lensSize.width
-                ),
-                topLeft = topLeft,
-                size = lensSize,
-                cornerRadius = r
-            )
-
-            // Softened top-left curved specular dome reflection (lighter, satin feel)
-            val specHeight = lensSize.height * 0.40f
-            val specPadX = lensSize.width * 0.16f
-            val specAlpha = lerp(if (isDark) 0.26f else 0.44f, if (isDark) 0.38f else 0.56f, c)
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.White.copy(alpha = specAlpha),
-                        Color.White.copy(alpha = 0.0f)
-                    ),
-                    startY = topLeft.y + 1.2.dp.toPx(),
-                    endY = topLeft.y + 1.2.dp.toPx() + specHeight
-                ),
-                topLeft = Offset(topLeft.x + specPadX, topLeft.y + 1.2.dp.toPx()),
-                size = Size((lensSize.width - specPadX * 2f).coerceAtLeast(2f), specHeight),
-                cornerRadius = CornerRadius(specHeight * 0.5f, specHeight * 0.5f)
-            )
-
-            // Gentle internal bottom caustic bounce light
-            val bounceHeight = lensSize.height * 0.22f
-            val bouncePadX = lensSize.width * 0.24f
-            val bounceAlpha = lerp(0.10f, if (isDark) 0.24f else 0.34f, c)
-            drawRoundRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        Color(0xFFD8ECFF).copy(alpha = bounceAlpha)
-                    ),
-                    startY = topLeft.y + lensSize.height - bounceHeight - 1.dp.toPx(),
-                    endY = topLeft.y + lensSize.height - 1.dp.toPx()
-                ),
-                topLeft = Offset(topLeft.x + bouncePadX, topLeft.y + lensSize.height - bounceHeight - 1.dp.toPx()),
-                size = Size((lensSize.width - bouncePadX * 2f).coerceAtLeast(2f), bounceHeight),
-                cornerRadius = CornerRadius(bounceHeight * 0.5f, bounceHeight * 0.5f)
-            )
-
-            // Subtle prismatic chromatic inner rim (soft cyan top-left, gentle mint bottom-right)
-            if (c > 0.04f) {
-                val inset = 1.dp.toPx()
-                drawRoundRect(
-                    brush = Brush.linearGradient(
-                        colorStops = arrayOf(
-                            0.0f to Color(0xFF7DD3FC).copy(alpha = 0.30f * c),
-                            0.35f to Color.White.copy(alpha = 0.18f * c),
-                            0.65f to Color.Transparent,
-                            1.0f to Color(0xFF6EE7B7).copy(alpha = 0.24f * c)
-                        ),
-                        start = topLeft,
-                        end = Offset(topLeft.x + lensSize.width, topLeft.y + lensSize.height)
-                    ),
-                    topLeft = Offset(topLeft.x + inset, topLeft.y + inset),
-                    size = Size((lensSize.width - inset * 2f).coerceAtLeast(2f), (lensSize.height - inset * 2f).coerceAtLeast(2f)),
-                    cornerRadius = CornerRadius((cornerRadiusPx - inset).coerceAtLeast(0f), (cornerRadiusPx - inset).coerceAtLeast(0f)),
-                    style = Stroke(width = 1.05.dp.toPx())
-                )
-            }
+        } else {
+            drawLensBody(topLeft, lensSize, r, c, isDark, tintColor)
         }
 
-        // 3. Outer subtle contact ring for definition over bright light surfaces
+        // Single clean uniform hairline border (no bright top spotlight vs dark bottom contrast)
+        val borderColor = if (isDark) {
+            Color(0xFFDCE9FC).copy(alpha = lerp(0.18f, 0.28f, c))
+        } else {
+            Color(0xFF0F1F3D).copy(alpha = lerp(0.11f, 0.16f, c))
+        }
         drawRoundRect(
-            color = if (isDark) Color.Black.copy(alpha = lerp(0.24f, 0.36f, c)) else Color(0xFF0F1F3D).copy(alpha = lerp(0.08f, 0.13f, c)),
+            color = borderColor,
             topLeft = topLeft,
             size = lensSize,
             cornerRadius = r,
-            style = Stroke(width = 0.8.dp.toPx())
-        )
-
-        // 4. Delicate outer Fresnel luminous rim (softened white specular arc)
-        val rimStroke = lerp(0.85.dp.toPx(), 1.1.dp.toPx(), c)
-        drawRoundRect(
-            brush = Brush.linearGradient(
-                colorStops = arrayOf(
-                    0.0f to Color.White.copy(alpha = lerp(0.54f, 0.68f, c)),
-                    0.38f to Color.White.copy(alpha = lerp(0.18f, 0.12f, c)),
-                    0.72f to Color(0xFFC8E4FF).copy(alpha = lerp(0.22f, 0.30f, c)),
-                    1.0f to Color.White.copy(alpha = lerp(0.42f, 0.56f, c))
-                ),
-                start = topLeft,
-                end = Offset(topLeft.x + lensSize.width, topLeft.y + lensSize.height)
-            ),
-            topLeft = topLeft,
-            size = lensSize,
-            cornerRadius = r,
-            style = Stroke(width = rimStroke)
+            style = Stroke(width = 0.85.dp.toPx())
         )
     }
 
+    private fun DrawScope.drawLensBody(
+        topLeft: Offset,
+        lensSize: Size,
+        cornerRadius: CornerRadius,
+        clarity: Float,
+        isDark: Boolean,
+        tintColor: Color
+    ) {
+        val restAlpha = if (isDark) 0.84f else 0.94f
+        val clearAlpha = if (isDark) 0.26f else 0.30f
+        val fillAlpha = lerp(restAlpha, clearAlpha, clarity)
+        val baseColor = if (isDark) Color(0xFF283852) else Color(0xFFFDFEFF)
+
+        drawRoundRect(
+            color = baseColor.copy(alpha = fillAlpha),
+            topLeft = topLeft,
+            size = lensSize,
+            cornerRadius = cornerRadius
+        )
+
+        if (tintColor.alpha > 0.001f) {
+            val tintScale = lerp(1.0f, 0.65f, clarity)
+            drawRoundRect(
+                color = tintColor.copy(alpha = tintColor.alpha * tintScale),
+                topLeft = topLeft,
+                size = lensSize,
+                cornerRadius = cornerRadius
+            )
+        }
+    }
+
     /**
-     * Draws a glossy active liquid fill bar with leading caustic glow and crisp top specular highlight.
+     * Draws a clean, flat satin active fill along a slider or switch track
+     * with no bright white reflection bar along the top edge.
      */
     fun DrawScope.drawActiveLiquidFill(
         topLeft: Offset,
@@ -283,41 +149,10 @@ internal object GlassLensOptics {
     ) {
         if (fillSize.width <= 1f || fillSize.height <= 1f) return
         val r = CornerRadius(cornerRadiusPx, cornerRadiusPx)
-        val lighterAccent = Color(
-            red = (accentColor.red + 0.18f).coerceAtMost(1f),
-            green = (accentColor.green + 0.20f).coerceAtMost(1f),
-            blue = (accentColor.blue + 0.22f).coerceAtMost(1f),
-            alpha = accentColor.alpha
-        )
-
         drawRoundRect(
-            brush = Brush.horizontalGradient(
-                colors = listOf(
-                    accentColor.copy(alpha = 0.88f),
-                    accentColor,
-                    lighterAccent
-                ),
-                startX = topLeft.x,
-                endX = topLeft.x + fillSize.width
-            ),
+            color = accentColor.copy(alpha = if (isDark) 0.92f else 0.96f),
             topLeft = topLeft,
             size = fillSize,
-            cornerRadius = r
-        )
-
-        // Internal soft top sheen running along the liquid column
-        val sheenH = (fillSize.height * 0.44f).coerceAtLeast(1.5f)
-        drawRoundRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = if (isDark) 0.20f else 0.26f),
-                    Color.Transparent
-                ),
-                startY = topLeft.y,
-                endY = topLeft.y + sheenH
-            ),
-            topLeft = topLeft,
-            size = Size(fillSize.width, sheenH),
             cornerRadius = r
         )
     }

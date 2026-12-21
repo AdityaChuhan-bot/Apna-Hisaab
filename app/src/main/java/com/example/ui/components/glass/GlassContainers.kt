@@ -77,13 +77,10 @@ fun GlassDialog(
         BoundedGlassBackdropBox(
             shape = shape,
             fillColor = khataColors.effectiveGlassSheetSurface,
-            border = BorderStroke(0.85.dp, borderBrush),
-            blurRadius = 18.dp,
-            shadowElevation = 12.dp,
+            border = BorderStroke(0.75.dp, khataColors.glassBorderTop),
+            shadowElevation = 8.dp,
             shadowColor = khataColors.glassShadow,
             isDark = khataColors.isDark,
-            highlightTop = khataColors.glassHighlightTop,
-            highlightBottom = khataColors.glassHighlightBottom,
             modifier = modifier
                 .padding(horizontal = KhataTokens.SpacingLg)
                 .widthIn(min = 280.dp, max = 480.dp)
@@ -176,20 +173,6 @@ fun GlassBottomSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind {
-                    drawLine(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.22f else 0.44f),
-                                Color.Transparent
-                            )
-                        ),
-                        start = Offset(size.width * 0.08f, 0.5f),
-                        end = Offset(size.width * 0.92f, 0.5f),
-                        strokeWidth = 0.85.dp.toPx()
-                    )
-                }
                 .navigationBarsPadding()
                 .imePadding(),
             content = content

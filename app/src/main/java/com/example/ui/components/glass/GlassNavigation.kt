@@ -43,7 +43,6 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,13 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -82,7 +78,6 @@ import com.example.ui.theme.KhataTokens
 import com.example.ui.theme.LocalAnimationPreferences
 import com.example.ui.theme.LocalKhataColors
 import com.example.ui.theme.pressScale
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Immutable
@@ -104,9 +99,8 @@ data class GlassTabItem(
 )
 
 /**
- * Floating translucent Liquid Glass Bottom Navigation bar with bounded frosted backing on API 31+,
- * optical Liquid Glass sliding lens indicator with live horizontal drag-to-slide, specular dome,
- * caustic bounce, Fresnel rim, squash & stretch, icon micro-bounce, and navigationBarsPadding.
+ * Clean, lightweight floating frosted Bottom Navigation dock with smooth spring-animated
+ * translucent pill indicator, horizontal drag-to-slide, zero fake glare lines, and zero blur lag.
  */
 @Composable
 fun GlassBottomNavigation(
@@ -123,7 +117,6 @@ fun GlassBottomNavigation(
 
     var dragIndex by remember { mutableStateOf<Float?>(null) }
     var isDragging by remember { mutableStateOf(false) }
-    var dragVelocity by remember { mutableFloatStateOf(0f) }
     var lastHapticSlot by remember { mutableIntStateOf(selectedIndex) }
 
     val targetIndex = dragIndex ?: selectedIndex.toFloat()
@@ -132,42 +125,20 @@ fun GlassBottomNavigation(
         animationSpec = if (isDragging || !animPrefs.allowEssentialMotion) {
             snap()
         } else if (animPrefs.reduceMotion) {
-            KhataMotion.tweenSpec(animPrefs, 130, essential = true)
+            KhataMotion.tweenSpec(animPrefs, 120, essential = true)
         } else {
-            spring(dampingRatio = 0.72f, stiffness = 430f)
+            spring(dampingRatio = 0.80f, stiffness = 460f)
         },
         label = "glassBottomNavIndicator"
     )
 
-    val isMoving = isDragging || abs(animatedIndex - selectedIndex.toFloat()) > 0.04f
-    val lensClarity by animateFloatAsState(
-        targetValue = if (isMoving && animPrefs.allowDecorativeMotion) 0.78f else 0.16f,
-        animationSpec = if (!animPrefs.allowEssentialMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 460f),
-        label = "glassBottomNavLensClarity"
-    )
-    val stretchFactor by animateFloatAsState(
-        targetValue = if (animPrefs.allowDecorativeMotion) {
-            val travelVel = abs(animatedIndex - selectedIndex.toFloat()).coerceIn(0f, 0.5f) * 0.08f
-            val dragVel = (abs(dragVelocity) / 36f).coerceIn(0f, 0.06f)
-            if (isDragging) dragVel else travelVel
-        } else {
-            0f
-        },
-        animationSpec = KhataMotion.tweenSpec(animPrefs, 95, essential = true),
-        label = "glassBottomNavStretch"
-    )
-
-    val dockShape = remember { RoundedCornerShape(30.dp) }
-    val indicatorShape = remember { RoundedCornerShape(24.dp) }
-    val borderBrush = remember(khataColors.glassBorderTop, khataColors.glassBorderBottom) {
-        Brush.linearGradient(
-            colors = listOf(khataColors.glassBorderTop, khataColors.glassBorderBottom),
-            start = Offset.Zero,
-            end = Offset(900f, 180f)
-        )
+    val dockShape = remember { RoundedCornerShape(28.dp) }
+    val indicatorShape = remember { RoundedCornerShape(22.dp) }
+    val border = remember(khataColors.glassBorderTop) {
+        BorderStroke(0.75.dp, khataColors.glassBorderTop)
     }
     val indicatorTint = if (khataColors.isDark) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.44f)
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
     } else {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.11f)
     }
@@ -180,27 +151,23 @@ fun GlassBottomNavigation(
     ) {
         BoundedGlassBackdropBox(
             shape = dockShape,
-            fillColor = khataColors.effectiveGlassBarSurface,
-            border = BorderStroke(0.85.dp, borderBrush),
-            blurRadius = 20.dp,
-            shadowElevation = 8.dp,
+            fillColor = khataColors.glassBarSurface,
+            border = border,
+            shadowElevation = 4.dp,
             shadowColor = khataColors.glassShadow,
             isDark = khataColors.isDark,
-            highlightTop = khataColors.glassHighlightTop,
-            highlightBottom = khataColors.glassHighlightBottom,
             modifier = Modifier.fillMaxWidth()
         ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(68.dp)
+                    .height(64.dp)
                     .padding(horizontal = 6.dp, vertical = 5.dp)
                     .pointerInput(items, selectedIndex) {
                         if (items.size <= 1) return@pointerInput
                         detectHorizontalDragGestures(
                             onDragStart = { offset ->
                                 isDragging = true
-                                dragVelocity = 0f
                                 lastHapticSlot = selectedIndex
                                 val slotW = (size.width.toFloat() / items.size).coerceAtLeast(1f)
                                 dragIndex = ((offset.x / slotW) - 0.5f).coerceIn(0f, items.lastIndex.toFloat())
@@ -208,7 +175,6 @@ fun GlassBottomNavigation(
                             onDragCancel = {
                                 isDragging = false
                                 dragIndex = null
-                                dragVelocity = 0f
                             },
                             onDragEnd = {
                                 val target = (dragIndex ?: selectedIndex.toFloat())
@@ -216,15 +182,13 @@ fun GlassBottomNavigation(
                                     .coerceIn(0, items.lastIndex)
                                 isDragging = false
                                 dragIndex = null
-                                dragVelocity = 0f
                                 if (target != selectedIndex) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onSelect(items[target])
                                 }
                             },
-                            onHorizontalDrag = { change, dragAmount ->
+                            onHorizontalDrag = { change, _ ->
                                 change.consume()
-                                dragVelocity = dragAmount
                                 val slotW = (size.width.toFloat() / items.size).coerceAtLeast(1f)
                                 val nextFloat = ((change.position.x / slotW) - 0.5f).coerceIn(0f, items.lastIndex.toFloat())
                                 dragIndex = nextFloat
@@ -238,39 +202,16 @@ fun GlassBottomNavigation(
                     }
             ) {
                 val density = LocalDensity.current
-                val pillRadiusPx = with(density) { 22.dp.toPx() }
+                val pillRadiusPx = remember(density) { with(density) { 22.dp.toPx() } }
 
-                // Optical Liquid Glass sliding lens capsule
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { clip = false }
-                ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
                     val slotW = size.width / items.size
-                    val centerX = slotW * (animatedIndex + 0.5f)
-                    val effW = slotW * (1f + stretchFactor)
-                    val effH = size.height * (1f - stretchFactor * 0.25f)
-                    val topLeft = Offset(
-                        (centerX - effW / 2f).coerceIn(0f, (size.width - effW).coerceAtLeast(0f)),
-                        (size.height - effH) / 2f
-                    )
-                    val lensSize = Size(effW, effH)
-
-                    // Grounded soft shadow beneath the glass pill
+                    val left = (slotW * animatedIndex).coerceIn(0f, (size.width - slotW).coerceAtLeast(0f))
                     drawRoundRect(
-                        color = khataColors.glassShadow.copy(alpha = if (khataColors.isDark) 0.34f else 0.14f),
-                        topLeft = Offset(topLeft.x + 1.dp.toPx(), topLeft.y + 2.dp.toPx()),
-                        size = Size((lensSize.width - 2.dp.toPx()).coerceAtLeast(2f), lensSize.height),
+                        color = indicatorTint,
+                        topLeft = Offset(left, 0f),
+                        size = Size(slotW, size.height),
                         cornerRadius = CornerRadius(pillRadiusPx, pillRadiusPx)
-                    )
-
-                    drawLiquidGlassLens(
-                        topLeft = topLeft,
-                        lensSize = lensSize,
-                        cornerRadiusPx = pillRadiusPx,
-                        lensClarity = lensClarity,
-                        isDark = khataColors.isDark,
-                        tintColor = indicatorTint
                     )
                 }
 
@@ -288,16 +229,11 @@ fun GlassBottomNavigation(
                         val isSelected = item.route == selectedRoute
                         val isVisuallyFocused = idx == activeVisualIndex
                         val interactionSource = remember { MutableInteractionSource() }
-                        val iconScaleState = animateFloatAsState(
-                            targetValue = if (isVisuallyFocused && animPrefs.allowDecorativeMotion) 1.12f else 1f,
-                            animationSpec = KhataMotion.tabBounceSpring(animPrefs),
-                            label = "glassNavScale_${item.route}"
-                        )
-                        val tintColor by animateColorAsState(
-                            targetValue = if (isVisuallyFocused) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            animationSpec = KhataMotion.tweenSpec(animPrefs, 160, essential = true),
-                            label = "glassNavTint_${item.route}"
-                        )
+                        val tintColor = if (isVisuallyFocused) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
 
                         Box(
                             modifier = Modifier
@@ -313,7 +249,7 @@ fun GlassBottomNavigation(
                                     }
                                     onSelect(item)
                                 }
-                                .pressScale(interactionSource, pressedScale = 0.92f)
+                                .pressScale(interactionSource, pressedScale = 0.94f)
                                 .semantics { selected = isSelected }
                                 .testTag(item.testTag),
                             contentAlignment = Alignment.Center
@@ -327,13 +263,7 @@ fun GlassBottomNavigation(
                                         imageVector = if (isVisuallyFocused) item.selectedIcon else item.unselectedIcon,
                                         contentDescription = item.label,
                                         tint = tintColor,
-                                        modifier = Modifier
-                                            .size(22.dp)
-                                            .graphicsLayer {
-                                                val s = iconScaleState.value
-                                                scaleX = s
-                                                scaleY = s
-                                            }
+                                        modifier = Modifier.size(22.dp)
                                     )
                                     if (item.badgeCount > 0) {
                                         Box(
@@ -367,10 +297,8 @@ fun GlassBottomNavigation(
 }
 
 /**
- * Optical Liquid Glass Tab Bar (segmented capsule slider) with a carved recessed glass channel,
- * live horizontal drag-to-slide, and a sliding Liquid Glass lens capsule with specular dome,
- * bottom caustic bounce, chromatic inner Fresnel rim, and velocity squash & stretch.
- * Drop-in enhancement for SingleChoiceSegmentedButtonRow and TabRow.
+ * Clean, lightweight translucent Tab Bar (segmented capsule) with live horizontal drag-to-slide
+ * and a glare-free frosted pill indicator.
  */
 @Composable
 fun GlassTabBar(
@@ -390,7 +318,6 @@ fun GlassTabBar(
 
     var dragIndex by remember { mutableStateOf<Float?>(null) }
     var isDragging by remember { mutableStateOf(false) }
-    var dragVelocity by remember { mutableFloatStateOf(0f) }
     var lastHapticTab by remember { mutableIntStateOf(clampedIndex) }
 
     val targetIndex = dragIndex ?: clampedIndex.toFloat()
@@ -401,27 +328,9 @@ fun GlassTabBar(
         } else if (animPrefs.reduceMotion) {
             KhataMotion.tweenSpec(animPrefs, 120, essential = true)
         } else {
-            spring(dampingRatio = 0.70f, stiffness = 450f)
+            spring(dampingRatio = 0.80f, stiffness = 460f)
         },
         label = "glassTabIndicator"
-    )
-
-    val isMoving = isDragging || abs(animatedIndex - clampedIndex.toFloat()) > 0.04f
-    val lensClarity by animateFloatAsState(
-        targetValue = if (isMoving && animPrefs.allowDecorativeMotion) 0.78f else 0.12f,
-        animationSpec = if (!animPrefs.allowEssentialMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 480f),
-        label = "glassTabLensClarity"
-    )
-    val stretchFactor by animateFloatAsState(
-        targetValue = if (animPrefs.allowDecorativeMotion) {
-            val slideVel = abs(animatedIndex - clampedIndex.toFloat()).coerceIn(0f, 0.5f) * 0.09f
-            val dragVel = (abs(dragVelocity) / 34f).coerceIn(0f, 0.07f)
-            if (isDragging) dragVel else slideVel
-        } else {
-            0f
-        },
-        animationSpec = KhataMotion.tweenSpec(animPrefs, 95, essential = true),
-        label = "glassTabStretch"
     )
 
     val outerShape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
@@ -437,13 +346,13 @@ fun GlassTabBar(
     val activeTab = tabs[visualIndex]
     val activePillColor by animateColorAsState(
         targetValue = activeTab.activeContainerColor ?: defaultPillColor,
-        animationSpec = KhataMotion.tweenSpec(animPrefs, 180, essential = true),
+        animationSpec = KhataMotion.tweenSpec(animPrefs, 150, essential = true),
         label = "glassTabPillColor"
     )
     val density = LocalDensity.current
-    val outerRadiusPx = with(density) { cornerRadius.toPx() }
-    val pillRadiusPx = with(density) { pillCorner.toPx() }
-    val padPx = with(density) { 3.dp.toPx() }
+    val outerRadiusPx = remember(density, cornerRadius) { with(density) { cornerRadius.toPx() } }
+    val pillRadiusPx = remember(density, pillCorner) { with(density) { pillCorner.toPx() } }
+    val padPx = remember(density) { with(density) { 3.dp.toPx() } }
 
     BoxWithConstraints(
         modifier = modifier
@@ -455,7 +364,6 @@ fun GlassTabBar(
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
                         isDragging = true
-                        dragVelocity = 0f
                         lastHapticTab = clampedIndex
                         val slotW = ((size.width - padPx * 2f) / tabs.size).coerceAtLeast(1f)
                         dragIndex = (((offset.x - padPx) / slotW) - 0.5f).coerceIn(0f, tabs.lastIndex.toFloat())
@@ -463,7 +371,6 @@ fun GlassTabBar(
                     onDragCancel = {
                         isDragging = false
                         dragIndex = null
-                        dragVelocity = 0f
                     },
                     onDragEnd = {
                         val target = (dragIndex ?: clampedIndex.toFloat())
@@ -471,15 +378,13 @@ fun GlassTabBar(
                             .coerceIn(0, tabs.lastIndex)
                         isDragging = false
                         dragIndex = null
-                        dragVelocity = 0f
                         if (target != clampedIndex) {
                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onSelect(target)
                         }
                     },
-                    onHorizontalDrag = { change, dragAmount ->
+                    onHorizontalDrag = { change, _ ->
                         change.consume()
-                        dragVelocity = dragAmount
                         val slotW = ((size.width - padPx * 2f) / tabs.size).coerceAtLeast(1f)
                         val nextFloat = (((change.position.x - padPx) / slotW) - 0.5f).coerceIn(0f, tabs.lastIndex.toFloat())
                         dragIndex = nextFloat
@@ -494,12 +399,7 @@ fun GlassTabBar(
     ) {
         val pillHeight = (minHeight - 6.dp).coerceAtLeast(40.dp)
 
-        // Recessed glass channel + sliding optical Liquid Glass lens capsule
-        Canvas(
-            modifier = Modifier
-                .matchParentSize()
-                .graphicsLayer { clip = false }
-        ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
             drawRecessedGlassTrack(
                 topLeft = Offset.Zero,
                 trackSize = size,
@@ -511,34 +411,18 @@ fun GlassTabBar(
             val innerW = (size.width - padPx * 2f).coerceAtLeast(1f)
             val innerH = (size.height - padPx * 2f).coerceAtLeast(1f)
             val slotW = innerW / tabs.size
-            val centerX = padPx + slotW * (animatedIndex + 0.5f)
-            val effW = slotW * (1f + stretchFactor)
-            val effH = innerH * (1f - stretchFactor * 0.25f)
-            val lensLeft = (centerX - effW / 2f).coerceIn(padPx, (size.width - padPx - effW).coerceAtLeast(padPx))
-            val lensTop = (size.height - effH) / 2f
-            val lensSize = Size(effW, effH)
-
-            if (enabled) {
-                drawRoundRect(
-                    color = khataColors.glassShadow.copy(alpha = if (khataColors.isDark) 0.36f else 0.16f),
-                    topLeft = Offset(lensLeft + 1.dp.toPx(), lensTop + 2.dp.toPx()),
-                    size = Size((lensSize.width - 2.dp.toPx()).coerceAtLeast(2f), lensSize.height),
-                    cornerRadius = CornerRadius(pillRadiusPx, pillRadiusPx)
-                )
-            }
-
-            // Semantic tint (e.g. red/emerald for You Gave / You Got) shows luminously through lens
+            val lensLeft = (padPx + slotW * animatedIndex).coerceIn(padPx, (size.width - padPx - slotW).coerceAtLeast(padPx))
             val hasCustomTint = activeTab.activeContainerColor != null
             val lensTint = if (hasCustomTint) {
-                activePillColor.copy(alpha = if (enabled) 0.72f else 0.42f)
+                activePillColor.copy(alpha = if (enabled) 0.85f else 0.45f)
             } else {
                 Color.Transparent
             }
             drawLiquidGlassLens(
-                topLeft = Offset(lensLeft, lensTop),
-                lensSize = lensSize,
+                topLeft = Offset(lensLeft, padPx),
+                lensSize = Size(slotW, innerH),
                 cornerRadiusPx = pillRadiusPx,
-                lensClarity = if (enabled) lensClarity else 0.08f,
+                lensClarity = if (isDragging && enabled) 0.42f else 0.0f,
                 isDark = khataColors.isDark,
                 tintColor = lensTint
             )
@@ -554,15 +438,11 @@ fun GlassTabBar(
                 val isSelected = index == clampedIndex
                 val isFocused = index == visualIndex
                 val interactionSource = remember { MutableInteractionSource() }
-                val textColor by animateColorAsState(
-                    targetValue = if (isFocused) {
-                        tab.activeContentColor ?: MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                    animationSpec = KhataMotion.tweenSpec(animPrefs, 150, essential = true),
-                    label = "glassTabTextColor_$index"
-                )
+                val textColor = if (isFocused) {
+                    tab.activeContentColor ?: MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
 
                 Box(
                     modifier = Modifier
@@ -600,8 +480,7 @@ fun GlassTabBar(
 }
 
 /**
- * Reusable Liquid Glass Top Toolbar with frosted translucent backing, specular top rim,
- * subtle bottom refractive hairline divider, optional back navigation, and flexible title slot.
+ * Clean translucent Top Toolbar with subtle bottom hairline divider and zero top glare lines.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -616,20 +495,11 @@ fun GlassToolbar(
 ) {
     val haptic = LocalHapticFeedback.current
     val khataColors = LocalKhataColors.current
-    val barColor = khataColors.effectiveGlassBarSurface
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(barColor)
-            .drawBehind {
-                drawLine(
-                    color = khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.10f else 0.30f),
-                    start = Offset(0f, 0.5f),
-                    end = Offset(size.width, 0.5f),
-                    strokeWidth = 0.85.dp.toPx()
-                )
-            }
+            .background(khataColors.glassBarSurface)
     ) {
         TopAppBar(
             windowInsets = WindowInsets(0, 0, 0, 0),
@@ -686,7 +556,7 @@ fun GlassToolbar(
         )
         HorizontalDivider(
             thickness = KhataTokens.DividerThickness,
-            color = khataColors.glassBorderBottom.copy(alpha = if (khataColors.isDark) 0.55f else 0.38f)
+            color = khataColors.glassBorderBottom
         )
     }
 }
