@@ -41,8 +41,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -72,6 +70,8 @@ import com.example.ui.components.KhataPullToRefreshBox
 import com.example.ui.components.KhataTopAppBar
 import com.example.ui.components.PartyAvatar
 import com.example.ui.components.StatusPill
+import com.example.ui.components.glass.GlassTabBar
+import com.example.ui.components.glass.GlassTabItem
 import com.example.ui.components.showErrorWithRetry
 import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataTokens
@@ -197,20 +197,17 @@ fun RemindersScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            TabRow(selectedTabIndex = selectedTab) {
-                Tab(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    text = { Text("Due Accounts (${dueParties.size})") },
-                    modifier = Modifier.testTag("reminders_due_tab")
-                )
-                Tab(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    text = { Text("Sent History (${logs.size})") },
-                    modifier = Modifier.testTag("reminders_history_tab")
-                )
-            }
+            GlassTabBar(
+                tabs = listOf(
+                    GlassTabItem(label = "Due Accounts (${dueParties.size})", testTag = "reminders_due_tab"),
+                    GlassTabItem(label = "Sent History (${logs.size})", testTag = "reminders_history_tab")
+                ),
+                selectedIndex = selectedTab,
+                onSelect = { selectedTab = it },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = KhataTokens.ScreenHorizontalPadding, vertical = KhataTokens.SpacingSm)
+            )
 
             KhataPullToRefreshBox(
                 onRefresh = {},

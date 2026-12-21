@@ -37,6 +37,9 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import com.example.data.local.AnimationPreferences
 import com.example.data.local.AnimationSpeed
@@ -336,5 +339,90 @@ class LiquidGlassComponentsTest {
         composeTestRule.onNodeWithTag("tab_fast").assertIsNotEnabled()
         composeTestRule.onNodeWithTag("disabled_glass_switch").assertIsNotEnabled().assertIsOn()
         assertEquals(false, disabledClicked)
+    }
+
+    @Test
+    fun `optical liquid glass slider switch tabbar and bottom nav support drag to slide`() {
+        var sliderVal by mutableFloatStateOf(0f)
+        var steppedVal by mutableFloatStateOf(0f)
+        var switchChecked by mutableStateOf(false)
+        var selectedTab by mutableIntStateOf(0)
+        var selectedNav by mutableStateOf("home")
+
+        val navItems = listOf(
+            GlassNavItem("home", "Home", Icons.Filled.Home, Icons.Outlined.Home, "drag_nav_home"),
+            GlassNavItem("settings", "More", Icons.Filled.Settings, Icons.Outlined.Settings, "drag_nav_more")
+        )
+        val tabItems = listOf(
+            GlassTabItem("First", testTag = "drag_tab_0"),
+            GlassTabItem("Second", testTag = "drag_tab_1")
+        )
+
+        composeTestRule.setContent {
+            KhataProTheme(themeMode = ThemeMode.LIGHT) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    GlassSlider(
+                        value = sliderVal,
+                        onValueChange = { sliderVal = it },
+                        valueRange = 0f..1f,
+                        modifier = Modifier.testTag("drag_slider")
+                    )
+                    GlassSlider(
+                        value = steppedVal,
+                        onValueChange = { steppedVal = it },
+                        valueRange = 0f..4f,
+                        steps = 3,
+                        modifier = Modifier.testTag("drag_stepped_slider")
+                    )
+                    GlassSwitch(
+                        checked = switchChecked,
+                        onCheckedChange = { switchChecked = it },
+                        modifier = Modifier.testTag("drag_switch")
+                    )
+                    GlassTabBar(
+                        tabs = tabItems,
+                        selectedIndex = selectedTab,
+                        onSelect = { selectedTab = it },
+                        modifier = Modifier.testTag("drag_tab_bar")
+                    )
+                    GlassBottomNavigation(
+                        items = navItems,
+                        selectedRoute = selectedNav,
+                        onSelect = { selectedNav = it.route },
+                        modifier = Modifier.testTag("drag_bottom_nav")
+                    )
+                }
+            }
+        }
+
+        composeTestRule.waitForIdle()
+
+        // Drag continuous slider right -> value increases substantially
+        composeTestRule.onNodeWithTag("drag_slider").performTouchInput { swipeRight() }
+        composeTestRule.waitForIdle()
+        assertTrue("Expected sliderVal > 0.5 after swipeRight, got $sliderVal", sliderVal > 0.5f)
+
+        // Drag stepped slider right -> snaps to discrete step near max
+        composeTestRule.onNodeWithTag("drag_stepped_slider").performTouchInput { swipeRight() }
+        composeTestRule.waitForIdle()
+        assertTrue("Expected steppedVal >= 2f after swipeRight, got $steppedVal", steppedVal >= 2f)
+
+        // Drag switch right -> ON, drag left -> OFF
+        composeTestRule.onNodeWithTag("drag_switch").performTouchInput { swipeRight() }
+        composeTestRule.waitForIdle()
+        assertTrue("Expected switchChecked true after swipeRight", switchChecked)
+        composeTestRule.onNodeWithTag("drag_switch").performTouchInput { swipeLeft() }
+        composeTestRule.waitForIdle()
+        assertEquals(false, switchChecked)
+
+        // Drag tab bar right -> index 1
+        composeTestRule.onNodeWithTag("drag_tab_bar").performTouchInput { swipeRight() }
+        composeTestRule.waitForIdle()
+        assertEquals(1, selectedTab)
+
+        // Drag bottom nav right -> "settings"
+        composeTestRule.onNodeWithTag("drag_bottom_nav").performTouchInput { swipeRight() }
+        composeTestRule.waitForIdle()
+        assertEquals("settings", selectedNav)
     }
 }

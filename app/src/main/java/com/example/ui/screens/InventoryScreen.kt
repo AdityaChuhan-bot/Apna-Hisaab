@@ -37,9 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -63,6 +60,8 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.KhataPullToRefreshBox
 import com.example.ui.components.KhataTopAppBar
 import com.example.ui.components.StatusPill
+import com.example.ui.components.glass.GlassTabBar
+import com.example.ui.components.glass.GlassTabItem
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataNumericTypography
 import com.example.ui.theme.KhataTokens
@@ -135,18 +134,15 @@ fun InventoryScreen(
                     .testTag("inventory_screen")
             ) {
                 Spacer(Modifier.height(KhataTokens.SpaceSm))
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = !showMovements,
-                        onClick = { showMovements = false },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2)
-                    ) { Text("Products (${products.size})") }
-                    SegmentedButton(
-                        selected = showMovements,
-                        onClick = { showMovements = true },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2)
-                    ) { Text("Stock History (${movements.size})") }
-                }
+                GlassTabBar(
+                    tabs = listOf(
+                        GlassTabItem(label = "Products (${products.size})"),
+                        GlassTabItem(label = "Stock History (${movements.size})")
+                    ),
+                    selectedIndex = if (!showMovements) 0 else 1,
+                    onSelect = { idx -> showMovements = idx == 1 },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 if (lowStockCount > 0 && !showMovements) {
                     Spacer(Modifier.height(10.dp))

@@ -53,10 +53,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
+import com.example.ui.components.glass.GlassTabBar
+import com.example.ui.components.glass.GlassTabItem
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -487,20 +487,15 @@ fun ImportWizardScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             Spacer(Modifier.height(KhataTokens.SpacingSm))
-                            TabRow(selectedTabIndex = previewTab) {
-                                Tab(
-                                    selected = previewTab == 0,
-                                    onClick = { previewTab = 0 },
-                                    text = { Text("Parties (${report.parties.size})") },
-                                    modifier = Modifier.testTag("import_preview_parties_tab")
-                                )
-                                Tab(
-                                    selected = previewTab == 1,
-                                    onClick = { previewTab = 1 },
-                                    text = { Text("Entries (${report.transactions.size})") },
-                                    modifier = Modifier.testTag("import_preview_txns_tab")
-                                )
-                            }
+                            GlassTabBar(
+                                tabs = listOf(
+                                    GlassTabItem(label = "Parties (${report.parties.size})", testTag = "import_preview_parties_tab"),
+                                    GlassTabItem(label = "Entries (${report.transactions.size})", testTag = "import_preview_txns_tab")
+                                ),
+                                selectedIndex = previewTab,
+                                onSelect = { previewTab = it },
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
 
                         if (previewTab == 0) {

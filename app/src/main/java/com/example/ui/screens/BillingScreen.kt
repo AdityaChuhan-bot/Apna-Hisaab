@@ -42,10 +42,6 @@ import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -75,6 +71,9 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.KhataPullToRefreshBox
 import com.example.ui.components.KhataTopAppBar
 import com.example.ui.components.StatusPill
+import com.example.ui.components.glass.GlassSwitch
+import com.example.ui.components.glass.GlassTabBar
+import com.example.ui.components.glass.GlassTabItem
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataNumericTypography
 import com.example.ui.theme.KhataTokens
@@ -395,18 +394,22 @@ private fun InvoiceEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = invoiceType == InvoiceType.CASH_BILL,
-                        onClick = { invoiceType = InvoiceType.CASH_BILL; paidStr = MoneyUtils.paiseToPlainRupees(grandTotal) },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2)
-                    ) { Text("Cash Bill") }
-                    SegmentedButton(
-                        selected = invoiceType == InvoiceType.CREDIT_BILL,
-                        onClick = { invoiceType = InvoiceType.CREDIT_BILL },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2)
-                    ) { Text("Credit Bill") }
-                }
+                GlassTabBar(
+                    tabs = listOf(
+                        GlassTabItem(label = "Cash Bill"),
+                        GlassTabItem(label = "Credit Bill")
+                    ),
+                    selectedIndex = if (invoiceType == InvoiceType.CASH_BILL) 0 else 1,
+                    onSelect = { idx ->
+                        if (idx == 0) {
+                            invoiceType = InvoiceType.CASH_BILL
+                            paidStr = MoneyUtils.paiseToPlainRupees(grandTotal)
+                        } else {
+                            invoiceType = InvoiceType.CREDIT_BILL
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -414,7 +417,7 @@ private fun InvoiceEditorDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("GST Invoice", style = MaterialTheme.typography.bodyMedium)
-                    Switch(checked = isGst, onCheckedChange = { isGst = it })
+                    GlassSwitch(checked = isGst, onCheckedChange = { isGst = it })
                 }
 
                 if (activeParties.isNotEmpty()) {
