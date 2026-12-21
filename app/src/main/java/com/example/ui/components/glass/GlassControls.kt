@@ -174,7 +174,7 @@ fun GlassButton(
             modifier = Modifier
                 .liquidGlassRefraction(
                     highlightTop = if (variant == GlassButtonVariant.PRIMARY || variant == GlassButtonVariant.DANGER) {
-                        Color.White.copy(alpha = 0.45f)
+                        Color.White.copy(alpha = 0.22f)
                     } else {
                         khataColors.glassHighlightTop
                     },
@@ -492,7 +492,7 @@ fun GlassBadge(
         Row(
             modifier = Modifier
                 .liquidGlassRefraction(
-                    highlightTop = khataColors.glassHighlightTop.copy(alpha = 0.35f),
+                    highlightTop = khataColors.glassHighlightTop.copy(alpha = 0.18f),
                     highlightBottom = Color.Transparent,
                     isDark = khataColors.isDark,
                     rimHighlightFraction = 0.65f
@@ -892,7 +892,7 @@ fun GlassFAB(
         shadowElevation = 8.dp,
         shadowColor = khataColors.heroShadow,
         isDark = true,
-        highlightTop = Color.White.copy(alpha = 0.55f),
+        highlightTop = Color.White.copy(alpha = 0.28f),
         highlightBottom = Color.Transparent,
         modifier = modifier
             .pressScale(interactionSource, pressedScale = 0.92f)

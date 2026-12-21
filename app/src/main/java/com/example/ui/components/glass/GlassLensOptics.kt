@@ -44,8 +44,8 @@ internal object GlassLensOptics {
         )
 
         // Inner top shadow (carved recessed channel depth)
-        val innerShadowAlpha = if (isDark) 0.42f else 0.16f
-        val innerBottomLipAlpha = if (isDark) 0.16f else 0.62f
+        val innerShadowAlpha = if (isDark) 0.34f else 0.12f
+        val innerBottomLipAlpha = if (isDark) 0.10f else 0.34f
         drawRoundRect(
             brush = Brush.verticalGradient(
                 colorStops = arrayOf(
@@ -62,12 +62,12 @@ internal object GlassLensOptics {
             cornerRadius = r
         )
 
-        // Subtle outer bevel border (darker top, brighter bottom lip)
+        // Subtle outer bevel border (soft dark top, airy bottom lip)
         drawRoundRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    if (isDark) Color.Black.copy(alpha = 0.36f) else Color.Black.copy(alpha = 0.12f),
-                    if (isDark) Color.White.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.85f)
+                    if (isDark) Color.Black.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.09f),
+                    if (isDark) Color.White.copy(alpha = 0.12f) else Color.White.copy(alpha = 0.48f)
                 ),
                 startY = topLeft.y,
                 endY = topLeft.y + trackSize.height
@@ -75,7 +75,7 @@ internal object GlassLensOptics {
             topLeft = topLeft,
             size = trackSize,
             cornerRadius = r,
-            style = Stroke(width = 0.85.dp.toPx())
+            style = Stroke(width = 0.75.dp.toPx())
         )
     }
 
@@ -184,10 +184,10 @@ internal object GlassLensOptics {
                 cornerRadius = r
             )
 
-            // Glossy top-left curved specular dome reflection
-            val specHeight = lensSize.height * 0.44f
-            val specPadX = lensSize.width * 0.14f
-            val specAlpha = lerp(if (isDark) 0.48f else 0.90f, if (isDark) 0.65f else 0.96f, c)
+            // Softened top-left curved specular dome reflection (lighter, satin feel)
+            val specHeight = lensSize.height * 0.40f
+            val specPadX = lensSize.width * 0.16f
+            val specAlpha = lerp(if (isDark) 0.26f else 0.44f, if (isDark) 0.38f else 0.56f, c)
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
@@ -202,10 +202,10 @@ internal object GlassLensOptics {
                 cornerRadius = CornerRadius(specHeight * 0.5f, specHeight * 0.5f)
             )
 
-            // Opposing internal bottom caustic bounce light (hallmark of thick curved glass)
-            val bounceHeight = lensSize.height * 0.24f
-            val bouncePadX = lensSize.width * 0.22f
-            val bounceAlpha = lerp(0.18f, if (isDark) 0.44f else 0.62f, c)
+            // Gentle internal bottom caustic bounce light
+            val bounceHeight = lensSize.height * 0.22f
+            val bouncePadX = lensSize.width * 0.24f
+            val bounceAlpha = lerp(0.10f, if (isDark) 0.24f else 0.34f, c)
             drawRoundRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(
@@ -220,16 +220,16 @@ internal object GlassLensOptics {
                 cornerRadius = CornerRadius(bounceHeight * 0.5f, bounceHeight * 0.5f)
             )
 
-            // Subtle prismatic chromatic inner rim (cool cyan top-left, soft mint/warm bottom-right)
+            // Subtle prismatic chromatic inner rim (soft cyan top-left, gentle mint bottom-right)
             if (c > 0.04f) {
                 val inset = 1.dp.toPx()
                 drawRoundRect(
                     brush = Brush.linearGradient(
                         colorStops = arrayOf(
-                            0.0f to Color(0xFF7DD3FC).copy(alpha = 0.55f * c),
-                            0.35f to Color.White.copy(alpha = 0.35f * c),
+                            0.0f to Color(0xFF7DD3FC).copy(alpha = 0.30f * c),
+                            0.35f to Color.White.copy(alpha = 0.18f * c),
                             0.65f to Color.Transparent,
-                            1.0f to Color(0xFF6EE7B7).copy(alpha = 0.42f * c)
+                            1.0f to Color(0xFF6EE7B7).copy(alpha = 0.24f * c)
                         ),
                         start = topLeft,
                         end = Offset(topLeft.x + lensSize.width, topLeft.y + lensSize.height)
@@ -237,29 +237,29 @@ internal object GlassLensOptics {
                     topLeft = Offset(topLeft.x + inset, topLeft.y + inset),
                     size = Size((lensSize.width - inset * 2f).coerceAtLeast(2f), (lensSize.height - inset * 2f).coerceAtLeast(2f)),
                     cornerRadius = CornerRadius((cornerRadiusPx - inset).coerceAtLeast(0f), (cornerRadiusPx - inset).coerceAtLeast(0f)),
-                    style = Stroke(width = 1.25.dp.toPx())
+                    style = Stroke(width = 1.05.dp.toPx())
                 )
             }
         }
 
         // 3. Outer subtle contact ring for definition over bright light surfaces
         drawRoundRect(
-            color = if (isDark) Color.Black.copy(alpha = lerp(0.32f, 0.48f, c)) else Color(0xFF0F1F3D).copy(alpha = lerp(0.11f, 0.18f, c)),
+            color = if (isDark) Color.Black.copy(alpha = lerp(0.24f, 0.36f, c)) else Color(0xFF0F1F3D).copy(alpha = lerp(0.08f, 0.13f, c)),
             topLeft = topLeft,
             size = lensSize,
             cornerRadius = r,
-            style = Stroke(width = 0.9.dp.toPx())
+            style = Stroke(width = 0.8.dp.toPx())
         )
 
-        // 4. Crisp outer Fresnel luminous rim (bright top-left specular arc + cool bottom-right glint)
-        val rimStroke = lerp(1.0.dp.toPx(), 1.35.dp.toPx(), c)
+        // 4. Delicate outer Fresnel luminous rim (softened white specular arc)
+        val rimStroke = lerp(0.85.dp.toPx(), 1.1.dp.toPx(), c)
         drawRoundRect(
             brush = Brush.linearGradient(
                 colorStops = arrayOf(
-                    0.0f to Color.White.copy(alpha = lerp(0.92f, 0.98f, c)),
-                    0.38f to Color.White.copy(alpha = lerp(0.32f, 0.20f, c)),
-                    0.72f to Color(0xFFC8E4FF).copy(alpha = lerp(0.36f, 0.46f, c)),
-                    1.0f to Color.White.copy(alpha = lerp(0.75f, 0.90f, c))
+                    0.0f to Color.White.copy(alpha = lerp(0.54f, 0.68f, c)),
+                    0.38f to Color.White.copy(alpha = lerp(0.18f, 0.12f, c)),
+                    0.72f to Color(0xFFC8E4FF).copy(alpha = lerp(0.22f, 0.30f, c)),
+                    1.0f to Color.White.copy(alpha = lerp(0.42f, 0.56f, c))
                 ),
                 start = topLeft,
                 end = Offset(topLeft.x + lensSize.width, topLeft.y + lensSize.height)
@@ -305,12 +305,12 @@ internal object GlassLensOptics {
             cornerRadius = r
         )
 
-        // Internal glossy top sheen running along the liquid column
-        val sheenH = (fillSize.height * 0.46f).coerceAtLeast(1.5f)
+        // Internal soft top sheen running along the liquid column
+        val sheenH = (fillSize.height * 0.44f).coerceAtLeast(1.5f)
         drawRoundRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = if (isDark) 0.40f else 0.50f),
+                    Color.White.copy(alpha = if (isDark) 0.20f else 0.26f),
                     Color.Transparent
                 ),
                 startY = topLeft.y,

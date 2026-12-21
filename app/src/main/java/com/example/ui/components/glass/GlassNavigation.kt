@@ -141,7 +141,7 @@ fun GlassBottomNavigation(
 
     val isMoving = isDragging || abs(animatedIndex - selectedIndex.toFloat()) > 0.04f
     val lensClarity by animateFloatAsState(
-        targetValue = if (isMoving && animPrefs.allowDecorativeMotion) 0.86f else 0.22f,
+        targetValue = if (isMoving && animPrefs.allowDecorativeMotion) 0.78f else 0.16f,
         animationSpec = if (!animPrefs.allowEssentialMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 460f),
         label = "glassBottomNavLensClarity"
     )
@@ -157,8 +157,8 @@ fun GlassBottomNavigation(
         label = "glassBottomNavStretch"
     )
 
-    val dockShape = remember { RoundedCornerShape(28.dp) }
-    val indicatorShape = remember { RoundedCornerShape(22.dp) }
+    val dockShape = remember { RoundedCornerShape(30.dp) }
+    val indicatorShape = remember { RoundedCornerShape(24.dp) }
     val borderBrush = remember(khataColors.glassBorderTop, khataColors.glassBorderBottom) {
         Brush.linearGradient(
             colors = listOf(khataColors.glassBorderTop, khataColors.glassBorderBottom),
@@ -167,23 +167,23 @@ fun GlassBottomNavigation(
         )
     }
     val indicatorTint = if (khataColors.isDark) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.52f)
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.44f)
     } else {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.11f)
     }
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
         BoundedGlassBackdropBox(
             shape = dockShape,
             fillColor = khataColors.effectiveGlassBarSurface,
-            border = BorderStroke(1.dp, borderBrush),
-            blurRadius = 16.dp,
-            shadowElevation = 10.dp,
+            border = BorderStroke(0.85.dp, borderBrush),
+            blurRadius = 20.dp,
+            shadowElevation = 8.dp,
             shadowColor = khataColors.glassShadow,
             isDark = khataColors.isDark,
             highlightTop = khataColors.glassHighlightTop,
@@ -193,7 +193,7 @@ fun GlassBottomNavigation(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(66.dp)
+                    .height(68.dp)
                     .padding(horizontal = 6.dp, vertical = 5.dp)
                     .pointerInput(items, selectedIndex) {
                         if (items.size <= 1) return@pointerInput
@@ -408,7 +408,7 @@ fun GlassTabBar(
 
     val isMoving = isDragging || abs(animatedIndex - clampedIndex.toFloat()) > 0.04f
     val lensClarity by animateFloatAsState(
-        targetValue = if (isMoving && animPrefs.allowDecorativeMotion) 0.88f else 0.14f,
+        targetValue = if (isMoving && animPrefs.allowDecorativeMotion) 0.78f else 0.12f,
         animationSpec = if (!animPrefs.allowEssentialMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 480f),
         label = "glassTabLensClarity"
     )
@@ -624,10 +624,10 @@ fun GlassToolbar(
             .background(barColor)
             .drawBehind {
                 drawLine(
-                    color = khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.18f else 0.60f),
+                    color = khataColors.glassHighlightTop.copy(alpha = if (khataColors.isDark) 0.10f else 0.30f),
                     start = Offset(0f, 0.5f),
                     end = Offset(size.width, 0.5f),
-                    strokeWidth = 1.dp.toPx()
+                    strokeWidth = 0.85.dp.toPx()
                 )
             }
     ) {

@@ -72,16 +72,16 @@ fun rememberGlassSurfaceColors(
     val khataColors = LocalKhataColors.current
     val fill = customContainerColor ?: when (tier) {
         GlassSurfaceTier.SUBTLE -> khataColors.effectiveGlassCardSurface.copy(
-            alpha = if (SupportsLiquidBlur) (if (khataColors.isDark) 0.62f else 0.72f) else 0.94f
+            alpha = if (SupportsLiquidBlur) (if (khataColors.isDark) 0.44f else 0.50f) else 0.88f
         )
         GlassSurfaceTier.FROSTED -> khataColors.effectiveGlassCardSurface
         GlassSurfaceTier.PROMINENT -> khataColors.effectiveGlassBarSurface
         GlassSurfaceTier.PILL -> khataColors.effectiveGlassCardSurface.copy(
-            alpha = if (SupportsLiquidBlur) (if (khataColors.isDark) 0.70f else 0.84f) else 0.96f
+            alpha = if (SupportsLiquidBlur) (if (khataColors.isDark) 0.54f else 0.64f) else 0.92f
         )
     }
     val borderTop = customBorderColor ?: khataColors.glassBorderTop
-    val borderBottom = customBorderColor?.copy(alpha = customBorderColor.alpha * 0.55f)
+    val borderBottom = customBorderColor?.copy(alpha = customBorderColor.alpha * 0.48f)
         ?: khataColors.glassBorderBottom
 
     return remember(fill, borderTop, borderBottom, khataColors) {
@@ -97,30 +97,43 @@ fun rememberGlassSurfaceColors(
 }
 
 /**
- * Draws cached Liquid Glass inner diagonal refraction sheen, top caustic highlight rim,
- * and subtle bottom-edge depth tint with zero per-frame allocations.
+ * Draws cached Liquid Glass inner diagonal refraction sheen, soft feathered top caustic rim,
+ * delicate frosted edge wash, and subtle bottom-edge depth tint with zero per-frame allocations.
  */
 fun Modifier.liquidGlassRefraction(
     highlightTop: Color,
     highlightBottom: Color,
     isDark: Boolean,
-    rimHighlightFraction: Float = 0.84f
+    rimHighlightFraction: Float = 0.84f,
+    tintColor: Color = Color.Transparent
 ): Modifier = drawWithCache {
     val w = size.width
     val h = size.height
     if (w <= 0f || h <= 0f) {
         onDrawBehind {}
     } else {
-        val topAlpha = if (isDark) 0.16f else 0.52f
-        val rimAlpha = if (isDark) 0.36f else 0.88f
+        // Lightened, airy reflections — subtle satin sheen instead of harsh glare
+        val topAlpha = if (isDark) 0.08f else 0.24f
+        val rimAlpha = if (isDark) 0.18f else 0.42f
         val sheenBrush = Brush.linearGradient(
-            colors = listOf(
-                highlightTop.copy(alpha = topAlpha),
-                Color.Transparent,
-                highlightBottom
+            colorStops = arrayOf(
+                0.0f to highlightTop.copy(alpha = topAlpha),
+                0.42f to Color.Transparent,
+                0.76f to Color.Transparent,
+                1.0f to highlightBottom
             ),
             start = Offset.Zero,
-            end = Offset(w * 0.78f, h)
+            end = Offset(w * 0.85f, h)
+        )
+        // Subtle vertical frosted depth veil (barely brighter at top, clear in middle)
+        val frostVeilBrush = Brush.verticalGradient(
+            colorStops = arrayOf(
+                0.0f to Color.White.copy(alpha = if (isDark) 0.045f else 0.14f),
+                0.35f to Color.Transparent,
+                1.0f to (if (tintColor.alpha > 0f) tintColor.copy(alpha = if (isDark) 0.06f else 0.04f) else Color.Transparent)
+            ),
+            startY = 0f,
+            endY = h
         )
         val inset = ((1f - rimHighlightFraction.coerceIn(0.2f, 1f)) * 0.5f)
         val rimBrush = Brush.horizontalGradient(
@@ -130,11 +143,12 @@ fun Modifier.liquidGlassRefraction(
                 Color.Transparent
             )
         )
-        val strokePx = 1.dp.toPx()
-        val rimStart = Offset(w * inset, strokePx * 0.75f)
-        val rimEnd = Offset(w * (1f - inset), strokePx * 0.75f)
+        val strokePx = 0.85.dp.toPx()
+        val rimStart = Offset(w * inset, strokePx * 0.8f)
+        val rimEnd = Offset(w * (1f - inset), strokePx * 0.8f)
 
         onDrawBehind {
+            drawRect(brush = frostVeilBrush)
             drawRect(brush = sheenBrush)
             drawLine(
                 brush = rimBrush,
@@ -215,7 +229,8 @@ fun BoundedGlassBackdropBox(
             shadowElevation = 0.dp
         ) {}
 
-        // Crisp refractive specular layer + border + razor-sharp foreground content
+        // Crisp multi-layered glass frosting + lightened specular sheen + hairline border
+        val primaryTint = androidx.compose.material3.MaterialTheme.colorScheme.primary
         Surface(
             modifier = Modifier.matchParentSize(),
             shape = shape,
@@ -228,7 +243,8 @@ fun BoundedGlassBackdropBox(
                 modifier = Modifier.liquidGlassRefraction(
                     highlightTop = highlightTop,
                     highlightBottom = highlightBottom,
-                    isDark = isDark
+                    isDark = isDark,
+                    tintColor = primaryTint
                 )
             )
         }
@@ -270,20 +286,24 @@ fun GlassCard(
         )
     }
     val border = remember(borderBrush) {
-        BorderStroke(KhataTokens.CardBorderWidth, borderBrush)
+        BorderStroke(0.85.dp, borderBrush)
     }
 
+    // Soft Material You tonal tint layered into the glass interior
+    val primaryTint = androidx.compose.material3.MaterialTheme.colorScheme.primary
+    val effectiveShadow = if (shadowElevation > 0.dp) shadowElevation else if (khataColors.isDark) 2.dp else 1.5.dp
     val innerRefractionModifier = Modifier
         .liquidGlassRefraction(
             highlightTop = glassColors.highlightTop,
             highlightBottom = glassColors.highlightBottom,
-            isDark = khataColors.isDark
+            isDark = khataColors.isDark,
+            tintColor = primaryTint
         )
         .padding(contentPadding)
 
-    val elevatedModifier = if (shadowElevation > 0.dp) {
+    val elevatedModifier = if (effectiveShadow > 0.dp) {
         modifier.shadow(
-            elevation = shadowElevation,
+            elevation = effectiveShadow,
             shape = shape,
             ambientColor = glassColors.shadow,
             spotColor = glassColors.shadow
