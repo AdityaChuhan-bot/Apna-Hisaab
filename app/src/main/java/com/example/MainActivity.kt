@@ -331,10 +331,16 @@ private fun KhataProShell(
         }
     }
 
-    val updateState by viewModel.updateUiState.collectAsStateWithLifecycle()
+    var showUpdateBadge by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(2_500L)
+        viewModel.updateUiState.collect { state ->
+            showUpdateBadge = state.isUpdateAvailable
+        }
+    }
 
     // 5-tab Main Navigation: Home, Customers, Suppliers, Transactions, More
-    val topDestinations = remember(strings, updateState.isUpdateAvailable) {
+    val topDestinations = remember(strings, showUpdateBadge) {
         listOf(
             GlassNavItem(ROUTE_HOME, strings.navHome, Icons.Filled.Home, Icons.Outlined.Home, "nav_home"),
             GlassNavItem(ROUTE_CUSTOMERS, strings.customers, Icons.Filled.Group, Icons.Outlined.Group, "nav_customers"),
@@ -346,7 +352,7 @@ private fun KhataProShell(
                 Icons.Filled.GridView,
                 Icons.Outlined.GridView,
                 "nav_more",
-                badgeCount = if (updateState.isUpdateAvailable) 1 else 0
+                badgeCount = if (showUpdateBadge) 1 else 0
             )
         )
     }

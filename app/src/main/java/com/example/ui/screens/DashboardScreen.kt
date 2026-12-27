@@ -779,9 +779,7 @@ fun DashboardScreen(
                         )
                         GlassCard(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .springScrollReveal()
-                                .animateContentSize(KhataMotion.contentSizeSpec(animPrefs)),
+                                .fillMaxWidth(),
                             contentPadding = KhataTokens.CardPadding
                         ) {
                             Row(

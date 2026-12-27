@@ -207,11 +207,13 @@ fun GlassBottomNavigation(
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val slotW = size.width / items.size
                     val left = (slotW * animatedIndex).coerceIn(0f, (size.width - slotW).coerceAtLeast(0f))
-                    drawRoundRect(
-                        color = indicatorTint,
+                    drawLiquidGlassLens(
                         topLeft = Offset(left, 0f),
-                        size = Size(slotW, size.height),
-                        cornerRadius = CornerRadius(pillRadiusPx, pillRadiusPx)
+                        lensSize = Size(slotW, size.height),
+                        cornerRadiusPx = pillRadiusPx,
+                        lensClarity = if (isDragging) 0.45f else 0.08f,
+                        isDark = khataColors.isDark,
+                        tintColor = indicatorTint
                     )
                 }
 
@@ -259,11 +261,12 @@ fun GlassBottomNavigation(
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Box {
-                                    Icon(
-                                        imageVector = if (isVisuallyFocused) item.selectedIcon else item.unselectedIcon,
-                                        contentDescription = item.label,
+                                    AnimatedGlassNavIcon(
+                                        route = item.route,
+                                        selected = isVisuallyFocused,
                                         tint = tintColor,
-                                        modifier = Modifier.size(22.dp)
+                                        contentDescription = item.label,
+                                        iconSize = 22.dp
                                     )
                                     if (item.badgeCount > 0) {
                                         Box(

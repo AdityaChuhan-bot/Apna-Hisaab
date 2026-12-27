@@ -154,57 +154,19 @@ fun LiquidGlassBackdrop(
 ) {
     val khataColors = LocalKhataColors.current
     val baseBg = MaterialTheme.colorScheme.background
+    val topTint = if (khataColors.isDark) Color(0xFF101B2E) else Color(0xFFEEF3FA)
+    val bottomTint = if (khataColors.isDark) Color(0xFF0A1420) else Color(0xFFF3F7F6)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(baseBg)
             .drawWithCache {
-                val w = size.width
-                val h = size.height
-                if (w <= 0f || h <= 0f) {
-                    onDrawBehind {}
-                } else {
-                    val primaryCenter = Offset(w * 0.88f, h * 0.12f)
-                    val primaryRadius = w * 0.86f
-                    val primaryOrb = khataColors.glassAmbientOrbPrimary
-                    val primaryBrush = Brush.radialGradient(
-                        0.0f to primaryOrb,
-                        0.45f to primaryOrb.copy(alpha = primaryOrb.alpha * 0.42f),
-                        0.78f to primaryOrb.copy(alpha = primaryOrb.alpha * 0.10f),
-                        1.0f to Color.Transparent,
-                        center = primaryCenter,
-                        radius = primaryRadius
-                    )
-
-                    val accentCenter = Offset(w * 0.10f, h * 0.76f)
-                    val accentRadius = w * 0.80f
-                    val accentOrb = khataColors.glassAmbientOrbAccent
-                    val accentBrush = Brush.radialGradient(
-                        0.0f to accentOrb,
-                        0.45f to accentOrb.copy(alpha = accentOrb.alpha * 0.42f),
-                        0.78f to accentOrb.copy(alpha = accentOrb.alpha * 0.10f),
-                        1.0f to Color.Transparent,
-                        center = accentCenter,
-                        radius = accentRadius
-                    )
-
-                    val platinumCenter = Offset(w * 0.52f, h * 0.42f)
-                    val platinumRadius = w * 0.72f
-                    val platinumOrb = khataColors.glassAmbientOrbPlatinum
-                    val platinumBrush = Brush.radialGradient(
-                        0.0f to platinumOrb,
-                        0.50f to platinumOrb.copy(alpha = platinumOrb.alpha * 0.35f),
-                        1.0f to Color.Transparent,
-                        center = platinumCenter,
-                        radius = platinumRadius
-                    )
-
-                    onDrawBehind {
-                        drawCircle(brush = primaryBrush, radius = primaryRadius, center = primaryCenter)
-                        drawCircle(brush = accentBrush, radius = accentRadius, center = accentCenter)
-                        drawCircle(brush = platinumBrush, radius = platinumRadius, center = platinumCenter)
-                    }
+                val bgBrush = Brush.verticalGradient(
+                    colors = listOf(topTint, baseBg, bottomTint)
+                )
+                onDrawBehind {
+                    drawRect(brush = bgBrush)
                 }
             },
         content = content
@@ -423,17 +385,14 @@ fun AnimatedRupeeText(
     modifier: Modifier = Modifier,
     showSign: Boolean = false,
     maxLines: Int = 1,
-    animateOnFirstLoad: Boolean = true,
-    durationMillis: Int = KhataMotion.DURATION_AMOUNT_MS
+    @Suppress("UNUSED_PARAMETER") animateOnFirstLoad: Boolean = false,
+    durationMillis: Int = 240
 ) {
     val animPrefs = LocalAnimationPreferences.current
     val shouldAnimate = animPrefs.allowDecorativeMotion
-    val startVal = remember(shouldAnimate) {
-        if (animateOnFirstLoad && shouldAnimate) 0f else paise.toFloat()
-    }
-    val animatedPaise = remember { Animatable(startVal) }
+    val animatedPaise = remember { Animatable(paise.toFloat()) }
 
-    LaunchedEffect(paise, shouldAnimate, animPrefs.speed) {
+    LaunchedEffect(paise, shouldAnimate) {
         if (!shouldAnimate) {
             animatedPaise.snapTo(paise.toFloat())
         } else if (animatedPaise.value.roundToLong() != paise) {
@@ -441,7 +400,7 @@ fun AnimatedRupeeText(
                 targetValue = paise.toFloat(),
                 animationSpec = KhataMotion.tweenSpec(
                     prefs = animPrefs,
-                    baseMs = durationMillis,
+                    baseMs = durationMillis.coerceAtMost(260),
                     easing = KhataMotion.AmountRollEasing,
                     essential = false
                 )
@@ -449,8 +408,11 @@ fun AnimatedRupeeText(
         }
     }
     val displayPaise = if (shouldAnimate) animatedPaise.value.roundToLong() else paise
+    val formattedText = remember(displayPaise, showSign) {
+        MoneyUtils.formatRupees(displayPaise, showSign = showSign)
+    }
     Text(
-        text = MoneyUtils.formatRupees(displayPaise, showSign = showSign),
+        text = formattedText,
         style = style,
         color = color,
         maxLines = maxLines,
@@ -990,7 +952,7 @@ fun SectionHeader(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
             color = MaterialTheme.colorScheme.onBackground
         )
         if (actionLabel != null && onAction != null) {

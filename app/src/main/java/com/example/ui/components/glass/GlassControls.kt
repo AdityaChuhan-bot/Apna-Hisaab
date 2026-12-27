@@ -429,10 +429,23 @@ fun GlassSwitch(
                 lensClarity = lensClarity,
                 isDark = khataColors.isDark,
                 underlay = {
-                    scale(scaleX = 1.12f, scaleY = 1.20f, pivot = Offset(centerX, centerY)) {
+                    scale(scaleX = 1.15f, scaleY = 1.24f, pivot = Offset(centerX, centerY)) {
                         drawSwitchTrack(thumbOffsetFraction)
                     }
                 }
+            )
+
+            // Crisp animated checkmark <-> dash morph inside the glass droplet thumb
+            drawAnimatedSwitchGlyph(
+                center = Offset(centerX, centerY),
+                glyphRadius = (effH * 0.25f).coerceAtLeast(4.5.dp.toPx()),
+                fraction = thumbOffsetFraction,
+                tint = lerpColor(
+                    if (khataColors.isDark) Color(0xFFDCE9FC) else Color(0xFF475569),
+                    checkedTrackColor,
+                    thumbOffsetFraction
+                ),
+                isDark = khataColors.isDark
             )
         }
     }
@@ -767,6 +780,7 @@ fun GlassSlider(
 
             drawTrackAndLiquid(animatedFraction)
 
+            // Area-preserving subtle droplet swell on active press/drag (LiquidSlider optics)
             val effW = GlassLensOptics.lerp(restThumbWPx, lensThumbWPx, lensClarity)
             val effH = GlassLensOptics.lerp(restThumbHPx, lensThumbHPx, lensClarity)
             val lensTopLeft = Offset(thumbCenterX - effW / 2f, centerY - effH / 2f)
@@ -775,7 +789,7 @@ fun GlassSlider(
 
             // Subtle grounded shadow without bright overhead glare
             drawRoundRect(
-                color = khataColors.glassShadow.copy(alpha = if (khataColors.isDark) 0.30f else 0.14f),
+                color = khataColors.glassShadow.copy(alpha = if (khataColors.isDark) 0.34f else 0.16f),
                 topLeft = Offset(lensTopLeft.x, lensTopLeft.y + 1.5.dp.toPx()),
                 size = lensSize,
                 cornerRadius = CornerRadius(lensRadius, lensRadius)
@@ -788,10 +802,19 @@ fun GlassSlider(
                 lensClarity = lensClarity,
                 isDark = khataColors.isDark,
                 underlay = {
-                    scale(scaleX = 1.0f, scaleY = 1.35f, pivot = Offset(thumbCenterX, centerY)) {
+                    scale(scaleX = 1.06f, scaleY = 1.42f, pivot = Offset(thumbCenterX, centerY)) {
                         drawTrackAndLiquid(animatedFraction)
                     }
                 }
+            )
+
+            // Animated expanding droplet grip chevrons inside the slider lens
+            drawAnimatedSliderGrip(
+                center = Offset(thumbCenterX, centerY),
+                halfHeight = effH / 2f,
+                clarity = lensClarity,
+                accentColor = accentColor,
+                isDark = khataColors.isDark
             )
         }
     }
