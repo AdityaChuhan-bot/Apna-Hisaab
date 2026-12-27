@@ -385,18 +385,19 @@ class AppUpdateManager(
         const val UPDATE_APK_PART_FILENAME: String = "khatapro_update.apk.part"
     }
 
+    private val initialOnline = connectivityObserver.isInternetAvailable()
     private val _uiState = MutableStateFlow(
         UpdateUiState(
             installedVersionName = installedVersionName,
             installedVersionCode = installedVersionCode,
-            isOnline = connectivityObserver.isInternetAvailable()
+            isOnline = initialOnline
         )
     )
     val uiState: StateFlow<UpdateUiState> = _uiState.asStateFlow()
 
     private val checkInProgress = AtomicBoolean(false)
     private var downloadJob: Job? = null
-    private var wasOnline = connectivityObserver.isInternetAvailable()
+    private var wasOnline = initialOnline
 
     init {
         scope.launch(ioDispatcher) {

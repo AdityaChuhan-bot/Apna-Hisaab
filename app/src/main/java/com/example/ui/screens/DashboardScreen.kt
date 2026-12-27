@@ -124,30 +124,34 @@ fun DashboardScreen(
     val haptic = LocalHapticFeedback.current
     val bottomBarScrollConnection = LocalBottomBarScrollConnection.current
 
-    // Build 7-day cumulative cashflow sparkline points from recent transactions
-    val sparklineSource = if (allTransactions.isNotEmpty()) allTransactions else summary.recentTransactions
-    val sparklinePoints = remember(sparklineSource) {
-        val todayStart = DateUtils.startOfTodayMillis(System.currentTimeMillis())
-        val startWindow = todayStart - 6L * ONE_DAY_MS
-        val dailyNet = FloatArray(7) { 0f }
-        sparklineSource.forEach { item ->
-            val ts = item.transaction.timestamp
-            if (ts >= startWindow) {
-                val dayIdx = ((DateUtils.startOfTodayMillis(ts) - startWindow) / ONE_DAY_MS).toInt()
-                if (dayIdx in 0..6) {
-                    val delta = if (item.transaction.type == TransactionType.YOU_GOT.name) {
-                        item.transaction.amountPaise / 100f
-                    } else {
-                        -(item.transaction.amountPaise / 100f)
+    // Reuse precomputed 7-day cashflow sparkline points from DashboardSummary on cold start
+    // instead of running a duplicate full-table transactions query on the Home screen.
+    val sparklinePoints = remember(allTransactions, summary.sevenDaySparklinePoints) {
+        if (allTransactions.isEmpty()) {
+            summary.sevenDaySparklinePoints
+        } else {
+            val todayStart = DateUtils.startOfTodayMillis(System.currentTimeMillis())
+            val startWindow = todayStart - 6L * ONE_DAY_MS
+            val dailyNet = FloatArray(7) { 0f }
+            allTransactions.forEach { item ->
+                val ts = item.transaction.timestamp
+                if (ts >= startWindow) {
+                    val dayIdx = ((DateUtils.startOfTodayMillis(ts) - startWindow) / ONE_DAY_MS).toInt()
+                    if (dayIdx in 0..6) {
+                        val delta = if (item.transaction.type == TransactionType.YOU_GOT.name) {
+                            item.transaction.amountPaise / 100f
+                        } else {
+                            -(item.transaction.amountPaise / 100f)
+                        }
+                        dailyNet[dayIdx] += delta
                     }
-                    dailyNet[dayIdx] += delta
                 }
             }
-        }
-        var running = 0f
-        dailyNet.map { d ->
-            running += d
-            running
+            var running = 0f
+            dailyNet.map { d ->
+                running += d
+                running
+            }
         }
     }
 

@@ -328,7 +328,7 @@ class OkCreditImportEngine(
         if ((header.size >= pdfMagic.size && header.sliceArray(0 until pdfMagic.size).contentEquals(pdfMagic)) ||
             lowerName.endsWith(".pdf")
         ) {
-            val pdfResult = OkCreditPdfParser.parsePdf(file, displayName, passphrase)
+            val pdfResult = OkCreditPdfParser.parsePdf(file, displayName, passphrase, context = context)
             if (pdfResult.blockingErrorTitle != null) {
                 return BackupInspectionReport(
                     fileName = displayName,

@@ -8,10 +8,10 @@ import com.example.data.local.SettingsDataStore
 import com.example.data.pdf.PdfReportGenerator
 import com.example.data.repository.LedgerRepository
 import com.example.data.update.AppUpdateManager
-import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -35,18 +35,22 @@ class KhataProApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        runCatching { PDFBoxResourceLoader.init(applicationContext) }
-        scheduleAutoBackupCheck()
-        updateManager.startMonitoringConnectivity()
-        updateManager.checkForUpdatesOnLaunch()
+        // Keep Application.onCreate() minimal so the first frame renders immediately.
+        // PDFBox initializes lazily only when a user imports a PDF statement.
+        scheduleDeferredStartupTasks()
     }
 
     /**
-     * Checks once on launch whether automatic daily local backup is due (every 24h)
-     * and creates a rolling versioned local snapshot silently on IO dispatcher.
+     * Defers non-urgent IO work (auto-backup, connectivity monitoring, and launch update check)
+     * until after cold-start UI rendering completes so startup stays fast and responsive.
      */
-    private fun scheduleAutoBackupCheck() {
+    private fun scheduleDeferredStartupTasks() {
         appScope.launch {
+            delay(2_500L)
+            runCatching {
+                updateManager.startMonitoringConnectivity()
+                updateManager.checkForUpdatesOnLaunch()
+            }
             runCatching {
                 val settings = settingsDataStore.settingsFlow.first()
                 if (!settings.autoBackupEnabled) return@launch

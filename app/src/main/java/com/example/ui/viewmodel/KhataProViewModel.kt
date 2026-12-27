@@ -74,12 +74,13 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
     private val app = application as KhataProApp
     val repository = app.ledgerRepository
     val settingsStore = app.settingsDataStore
-    val importEngine = app.importEngine
-    val backupEngine = app.backupEngine
-    val pdfGenerator = app.pdfGenerator
-    val updateManager = app.updateManager
+    val importEngine get() = app.importEngine
+    val backupEngine get() = app.backupEngine
+    val pdfGenerator get() = app.pdfGenerator
+    val updateManager get() = app.updateManager
 
-    val updateUiState: StateFlow<com.example.data.update.UpdateUiState> = updateManager.uiState
+    val updateUiState: StateFlow<com.example.data.update.UpdateUiState>
+        get() = updateManager.uiState
 
     val settings: StateFlow<AppSettings> = settingsStore.settingsFlow
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
@@ -136,9 +137,7 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
     private val isSavingInvoice = AtomicBoolean(false)
     private val settlingPartyIds = Collections.synchronizedSet(mutableSetOf<Long>())
 
-    init {
-        refreshLocalBackups()
-    }
+    // Local backups are loaded lazily when Advanced Settings opens to keep app launch instant.
 
     fun emitMessage(message: String) {
         _uiMessage.tryEmit(message)

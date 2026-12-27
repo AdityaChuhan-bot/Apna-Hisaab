@@ -52,7 +52,8 @@ data class DashboardSummary(
     val topOutstandingCustomers: List<PartyWithSummary> = emptyList(),
     val topOutstandingSuppliers: List<PartyWithSummary> = emptyList(),
     val totalActiveCustomers: Int = 0,
-    val totalActiveSuppliers: Int = 0
+    val totalActiveSuppliers: Int = 0,
+    val sevenDaySparklinePoints: List<Float> = List(7) { 0f }
 )
 
 data class InvoiceWithItems(
@@ -183,21 +184,43 @@ class LedgerRepository(private val db: KhataProDatabase) {
             val partyBalances = parties.associate { it.party.id to it.netBalancePaise }
             val overdue = mutableListOf<TransactionWithParty>()
 
+            val oneDayMs = 24L * 60L * 60L * 1000L
+            val sparklineStart = startOfToday - 6L * oneDayMs
+            val dailyNet = FloatArray(7) { 0f }
+
             for (t in transactions) {
                 val txn = t.transaction
-                if (txn.timestamp >= startOfToday) {
+                val ts = txn.timestamp
+                if (ts >= startOfToday) {
                     todayCount++
                     if (txn.type == TransactionType.YOU_GAVE.name) todayGiven += txn.amountPaise
                     else todayReceived += txn.amountPaise
                 }
-                if (txn.timestamp >= startOfMonth) {
+                if (ts >= startOfMonth) {
                     if (txn.type == TransactionType.YOU_GAVE.name) monthGiven += txn.amountPaise
                     else monthReceived += txn.amountPaise
+                }
+                if (ts >= sparklineStart) {
+                    val dayIdx = ((DateUtils.startOfTodayMillis(ts) - sparklineStart) / oneDayMs).toInt()
+                    if (dayIdx in 0..6) {
+                        val delta = if (txn.type == TransactionType.YOU_GOT.name) {
+                            txn.amountPaise / 100f
+                        } else {
+                            -(txn.amountPaise / 100f)
+                        }
+                        dailyNet[dayIdx] += delta
+                    }
                 }
                 val due = txn.dueDate
                 if (due != null && due < now && txn.type == TransactionType.YOU_GAVE.name) {
                     if ((partyBalances[txn.partyId] ?: 0L) > 0L) overdue.add(t)
                 }
+            }
+
+            var runningNet = 0f
+            val sparklinePoints = dailyNet.map { d ->
+                runningNet += d
+                runningNet
             }
 
             DashboardSummary(
@@ -222,7 +245,8 @@ class LedgerRepository(private val db: KhataProDatabase) {
                     .sortedBy { it.netBalancePaise }
                     .take(5),
                 totalActiveCustomers = activeCustomers.size,
-                totalActiveSuppliers = activeSuppliers.size
+                totalActiveSuppliers = activeSuppliers.size,
+                sevenDaySparklinePoints = sparklinePoints
             )
         }.flowOn(Dispatchers.Default).distinctUntilChanged()
     }

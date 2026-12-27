@@ -5,12 +5,15 @@ import com.example.data.local.entity.PaymentMethod
 import com.example.data.local.entity.TransactionType
 import com.example.util.DateUtils
 import com.example.util.MoneyUtils
+import android.content.Context
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.pdmodel.encryption.InvalidPasswordException
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import com.tom_roush.pdfbox.text.TextPosition
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 
 internal data class PdfParseResult(
@@ -33,6 +36,18 @@ internal data class PdfParseResult(
  * - All Customers / Suppliers Balance Summary PDFs
  */
 internal object OkCreditPdfParser {
+
+    private val pdfBoxInitialized = AtomicBoolean(false)
+
+    private fun ensurePdfBoxInitialized(context: Context?) {
+        if (context == null || pdfBoxInitialized.get()) return
+        synchronized(this) {
+            if (!pdfBoxInitialized.get()) {
+                runCatching { PDFBoxResourceLoader.init(context.applicationContext) }
+                pdfBoxInitialized.set(true)
+            }
+        }
+    }
 
     private data class TextCell(
         val x: Float,
@@ -115,7 +130,13 @@ internal object OkCreditPdfParser {
     private val creditCountRegex = Regex("""(?i)credit\s*\((\d+)\)""")
     private val billNumberRegex = Regex("""(?i)bill\s*(?:number|no\.?|#)\s*[:\-]?\s*([A-Za-z0-9\-_/]+)""")
 
-    fun parsePdf(file: File, displayName: String, passphrase: String? = null): PdfParseResult {
+    fun parsePdf(
+        file: File,
+        displayName: String,
+        passphrase: String? = null,
+        context: Context? = null
+    ): PdfParseResult {
+        ensurePdfBoxInitialized(context)
         val rows: List<VisualRow>
         val pageCount: Int
         try {

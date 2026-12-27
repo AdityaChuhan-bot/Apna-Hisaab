@@ -11,6 +11,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -278,7 +279,8 @@ fun KhataProTheme(
         }
     }
 
-    val semanticColors = if (isDark) {
+    val semanticColors = remember(isDark) {
+        if (isDark) {
         KhataSemanticColors(
             receivable = ReceivableGreenDark,
             receivableContainer = ReceivableGreenContainerDark,
@@ -363,10 +365,13 @@ fun KhataProTheme(
             isDark = false
         )
     }
+    }
+
+    val localizedStrings = remember(language) { stringsFor(language) }
 
     CompositionLocalProvider(
         LocalKhataColors provides semanticColors,
-        LocalKhataStrings provides stringsFor(language),
+        LocalKhataStrings provides localizedStrings,
         LocalAnimationPreferences provides animationPreferences
     ) {
         MaterialTheme(

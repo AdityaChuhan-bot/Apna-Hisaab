@@ -183,7 +183,6 @@ class MainActivity : FragmentActivity() {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
             val isUnlocked by viewModel.isUnlocked.collectAsStateWithLifecycle()
             val shouldOpenUpdates by openUpdatesSignal.collectAsStateWithLifecycle()
-            var showLaunchReveal by rememberSaveable { mutableStateOf(true) }
 
             KhataProTheme(
                 themeMode = settings.themeMode,
@@ -204,13 +203,6 @@ class MainActivity : FragmentActivity() {
                             settings = settings,
                             shouldOpenUpdates = shouldOpenUpdates,
                             onConsumedOpenUpdates = { openUpdatesSignal.value = false }
-                        )
-                    }
-
-                    if (showLaunchReveal) {
-                        KhataLaunchSplash(
-                            businessName = settings.businessName,
-                            onFinished = { showLaunchReveal = false }
                         )
                     }
                 }
@@ -269,96 +261,6 @@ class MainActivity : FragmentActivity() {
                 params.preferredRefreshRate = bestMode.refreshRate
                 window.attributes = params
             }
-        }
-    }
-}
-
-@Composable
-private fun KhataLaunchSplash(
-    businessName: String,
-    onFinished: () -> Unit
-) {
-    val khataColors = LocalKhataColors.current
-    val animPrefs = LocalAnimationPreferences.current
-    if (!animPrefs.allowEssentialMotion) {
-        LaunchedEffect(Unit) { onFinished() }
-        return
-    }
-
-    val contentAlpha = remember { Animatable(0f) }
-    val contentOffsetY = remember { Animatable(if (animPrefs.allowDecorativeMotion) 18f else 0f) }
-    val exitAlpha = remember { Animatable(1f) }
-
-    LaunchedEffect(Unit) {
-        launch {
-            contentAlpha.animateTo(
-                1f,
-                KhataMotion.tweenSpec(animPrefs, 170, KhataMotion.EmphasizedDecelerate, essential = true)
-            )
-        }
-        if (animPrefs.allowDecorativeMotion) {
-            launch {
-                contentOffsetY.animateTo(
-                    0f,
-                    KhataMotion.tweenSpec(animPrefs, 190, KhataMotion.EmphasizedDecelerate, essential = false)
-                )
-            }
-        }
-        val holdMs = animPrefs.duration(280, essential = true).coerceAtLeast(80)
-        delay(holdMs.toLong())
-        exitAlpha.animateTo(
-            0f,
-            KhataMotion.tweenSpec(animPrefs, 170, KhataMotion.EmphasizedAccelerate, essential = true)
-        )
-        onFinished()
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer { alpha = exitAlpha.value }
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(khataColors.heroStart, khataColors.heroEnd)
-                )
-            ),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.graphicsLayer {
-                alpha = contentAlpha.value
-                translationY = contentOffsetY.value
-            }
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(72.dp)
-                    .clip(RoundedCornerShape(KhataTokens.HeroRadius))
-                    .background(khataColors.heroSurfaceOverlay),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.AccountBalanceWallet,
-                    contentDescription = "Apna Hisaab",
-                    tint = khataColors.onHero,
-                    modifier = Modifier.size(KhataTokens.AvatarSm)
-                )
-            }
-            Spacer(Modifier.height(KhataTokens.SpacingLg))
-            Text(
-                text = "Apna Hisaab",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                color = khataColors.onHero
-            )
-            Spacer(Modifier.height(KhataTokens.SpacingXs))
-            Text(
-                text = businessName.takeIf { it.isNotBlank() && it != "My Business" }
-                    ?: "Commercial Business Ledger",
-                style = MaterialTheme.typography.bodySmall,
-                color = khataColors.onHeroMuted
-            )
         }
     }
 }
@@ -685,12 +587,10 @@ private fun KhataProShell(
                         composable(ROUTE_HOME) {
                             val dashboard by viewModel.dashboard.collectAsStateWithLifecycle()
                             val lowStockProducts by viewModel.lowStockProducts.collectAsStateWithLifecycle()
-                            val allTransactions by viewModel.allTransactions.collectAsStateWithLifecycle()
                             DashboardScreen(
                                 settings = settings,
                                 summary = dashboard,
                                 lowStockCount = lowStockProducts.size,
-                                allTransactions = allTransactions,
                                 onRefresh = { viewModel.refreshLocalBackups() },
                                 onOpenParty = { partyId -> navController.navigate("party_detail/$partyId") },
                                 onOpenTransaction = { txnId ->
@@ -828,6 +728,9 @@ private fun KhataProShell(
                         }
 
                         composable(ROUTE_ADVANCED_SETTINGS) {
+                            LaunchedEffect(Unit) {
+                                viewModel.refreshLocalBackups()
+                            }
                             val localBackups by viewModel.localBackups.collectAsStateWithLifecycle()
                             AdvancedSettingsScreen(
                                 settings = settings,
