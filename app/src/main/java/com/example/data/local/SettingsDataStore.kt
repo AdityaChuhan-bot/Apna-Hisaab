@@ -106,6 +106,7 @@ data class AppSettings(
     val cachedReleaseHtmlUrl: String = ""
 ) {
     val isPinEnabled: Boolean get() = pinHash.isNotBlank() && pinSalt.isNotBlank()
+    val isAppLockEnabled: Boolean get() = isPinEnabled || biometricEnabled
     val animationPreferences: AnimationPreferences
         get() = AnimationPreferences(
             animationsEnabled = animationsEnabled,
@@ -279,7 +280,6 @@ class SettingsDataStore(private val context: Context) {
         context.khataProDataStore.edit { prefs ->
             prefs.remove(Keys.PIN_HASH)
             prefs.remove(Keys.PIN_SALT)
-            prefs[Keys.BIOMETRIC_ENABLED] = false
         }
     }
 

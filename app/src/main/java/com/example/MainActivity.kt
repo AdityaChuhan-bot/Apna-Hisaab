@@ -3,6 +3,7 @@ package com.example
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -181,8 +182,17 @@ class MainActivity : FragmentActivity() {
         enableHighestRefreshRate()
         setContent {
             val settings by viewModel.settings.collectAsStateWithLifecycle()
+            val settingsLoaded by viewModel.settingsLoaded.collectAsStateWithLifecycle()
             val isUnlocked by viewModel.isUnlocked.collectAsStateWithLifecycle()
             val shouldOpenUpdates by openUpdatesSignal.collectAsStateWithLifecycle()
+
+            LaunchedEffect(settings.isAppLockEnabled) {
+                if (settings.isAppLockEnabled) {
+                    window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                } else {
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
 
             KhataProTheme(
                 themeMode = settings.themeMode,
@@ -190,20 +200,29 @@ class MainActivity : FragmentActivity() {
                 animationPreferences = settings.animationPreferences
             ) {
                 LiquidGlassBackdrop(modifier = Modifier.fillMaxSize()) {
-                    if (settings.isPinEnabled && !isUnlocked) {
-                        AppLockScreen(
-                            businessName = settings.businessName,
-                            biometricEnabled = settings.biometricEnabled,
-                            onVerifyPin = { viewModel.verifyPin(it) },
-                            onUnlocked = { viewModel.markUnlocked() }
-                        )
-                    } else {
-                        KhataProShell(
-                            viewModel = viewModel,
-                            settings = settings,
-                            shouldOpenUpdates = shouldOpenUpdates,
-                            onConsumedOpenUpdates = { openUpdatesSignal.value = false }
-                        )
+                    when {
+                        !settingsLoaded -> {
+                            // Hold neutral backdrop until DataStore finishes loading so sensitive
+                            // balances never flash before the biometric or PIN lock screen.
+                            Box(modifier = Modifier.fillMaxSize())
+                        }
+                        settings.isAppLockEnabled && !isUnlocked -> {
+                            AppLockScreen(
+                                businessName = settings.businessName,
+                                biometricEnabled = settings.biometricEnabled,
+                                isPinEnabled = settings.isPinEnabled,
+                                onVerifyPin = { viewModel.verifyPin(it) },
+                                onUnlocked = { viewModel.markUnlocked() }
+                            )
+                        }
+                        else -> {
+                            KhataProShell(
+                                viewModel = viewModel,
+                                settings = settings,
+                                shouldOpenUpdates = shouldOpenUpdates,
+                                onConsumedOpenUpdates = { openUpdatesSignal.value = false }
+                            )
+                        }
                     }
                 }
             }
@@ -220,6 +239,13 @@ class MainActivity : FragmentActivity() {
         if (intent?.getBooleanExtra(UpdateNotificationHelper.EXTRA_OPEN_UPDATES, false) == true) {
             openUpdatesSignal.value = true
             intent.removeExtra(UpdateNotificationHelper.EXTRA_OPEN_UPDATES)
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && viewModel.settings.value.isAppLockEnabled) {
+            viewModel.lockApp()
         }
     }
 
@@ -705,6 +731,7 @@ private fun KhataProShell(
                                 onSetPin = viewModel::setPin,
                                 onDisablePin = viewModel::disablePin,
                                 onSetBiometricEnabled = viewModel::setBiometricEnabled,
+                                onLockApp = viewModel::lockApp,
                                 onSetAutoSmsOnPaymentEnabled = viewModel::setAutoSmsOnPaymentEnabled,
                                 onSetAutoWhatsAppOnPaymentEnabled = viewModel::setAutoWhatsAppOnPaymentEnabled,
                                 onOpenReports = { navController.navigate(ROUTE_REPORTS) },

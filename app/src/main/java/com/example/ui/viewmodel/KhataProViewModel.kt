@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -82,7 +83,11 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
     val updateUiState: StateFlow<com.example.data.update.UpdateUiState>
         get() = updateManager.uiState
 
+    private val _settingsLoaded = MutableStateFlow(false)
+    val settingsLoaded: StateFlow<Boolean> = _settingsLoaded.asStateFlow()
+
     val settings: StateFlow<AppSettings> = settingsStore.settingsFlow
+        .onEach { _settingsLoaded.value = true }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
 
     val dashboard: StateFlow<DashboardSummary> = repository.observeDashboardSummary()
@@ -790,7 +795,19 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setBiometricEnabled(enabled: Boolean) {
-        viewModelScope.launch { runCatching { settingsStore.setBiometricEnabled(enabled) } }
+        viewModelScope.launch {
+            runCatching { settingsStore.setBiometricEnabled(enabled) }
+                .onSuccess {
+                    if (enabled) _isUnlocked.value = true
+                    emitMessage(
+                        if (enabled) "Biometric unlock enabled"
+                        else "Biometric unlock disabled"
+                    )
+                }
+                .onFailure {
+                    emitMessage(it.message ?: "Failed to update biometric unlock")
+                }
+        }
     }
 
     fun setAutoBackupEnabled(enabled: Boolean) {

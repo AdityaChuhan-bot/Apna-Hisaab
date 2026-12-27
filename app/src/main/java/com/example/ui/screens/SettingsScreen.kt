@@ -3,7 +3,7 @@ package com.example.ui.screens
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,10 +46,14 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -83,6 +87,10 @@ import com.example.ui.components.glass.GlassSwitch
 import com.example.ui.components.glass.GlassTabBar
 import com.example.ui.components.glass.GlassTabItem
 import com.example.ui.i18n.AppLanguage
+import com.example.util.BiometricAuthHelper
+import com.example.util.BiometricAuthHelper.findFragmentActivity
+import com.example.util.BiometricAuthOutcome
+import com.example.util.BiometricAvailability
 import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataTokens
 import com.example.ui.theme.LocalKhataColors
@@ -104,6 +112,7 @@ fun SettingsScreen(
     onSetPin: (String) -> Unit,
     onDisablePin: () -> Unit,
     onSetBiometricEnabled: (Boolean) -> Unit,
+    onLockApp: () -> Unit = {},
     onSetAutoSmsOnPaymentEnabled: (Boolean) -> Unit,
     onSetAutoWhatsAppOnPaymentEnabled: (Boolean) -> Unit = {},
     onOpenReports: () -> Unit = {},
@@ -116,6 +125,7 @@ fun SettingsScreen(
     onRefresh: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val strings = LocalKhataStrings.current
     val khataColors = LocalKhataColors.current
     val haptic = LocalHapticFeedback.current
@@ -124,11 +134,25 @@ fun SettingsScreen(
     var showProfileDialog by remember { mutableStateOf(false) }
     var showPinDialog by remember { mutableStateOf(false) }
     var showDisablePinConfirm by remember { mutableStateOf(false) }
+    var activeBiometricPrompt by remember { mutableStateOf<BiometricPrompt?>(null) }
 
-    val biometricAvailable = remember(context) {
-        BiometricManager.from(context).canAuthenticate(
-            BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK
-        ) == BiometricManager.BIOMETRIC_SUCCESS
+    var biometricAvailability by remember(context) {
+        mutableStateOf(BiometricAuthHelper.checkAvailability(context))
+    }
+    val biometricAvailable = biometricAvailability == BiometricAvailability.AVAILABLE
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                biometricAvailability = BiometricAuthHelper.checkAvailability(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            activeBiometricPrompt?.cancelAuthentication()
+            activeBiometricPrompt = null
+        }
     }
 
     val smsPermissionLauncher = rememberLauncherForActivityResult(
@@ -590,34 +614,136 @@ fun SettingsScreen(
                             }
                         }
 
-                        if (settings.isPinEnabled) {
+                        Spacer(Modifier.height(KhataTokens.SpacingMd))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(Modifier.height(KhataTokens.SpacingMd))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f).padding(end = KhataTokens.SpacingSm)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.Fingerprint,
+                                    contentDescription = "Biometric unlock",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(Modifier.width(KhataTokens.ItemSpacing))
+                                Column {
+                                    Text("Biometric Unlock", style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        BiometricAuthHelper.availabilityDescription(biometricAvailability),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            if (biometricAvailability == BiometricAvailability.NONE_ENROLLED && !settings.biometricEnabled) {
+                                TextButton(
+                                    onClick = {
+                                        runCatching {
+                                            context.startActivity(BiometricAuthHelper.createEnrollIntent())
+                                        }.onFailure {
+                                            onEmitMessage("Open device Security settings to enroll fingerprint or face")
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("settings_enroll_biometric_button")
+                                ) {
+                                    Text("Enroll")
+                                }
+                            } else {
+                                GlassSwitch(
+                                    checked = settings.biometricEnabled,
+                                    enabled = biometricAvailable || settings.biometricEnabled,
+                                    onCheckedChange = { targetEnabled ->
+                                        val activity = context.findFragmentActivity()
+                                        if (activity == null) {
+                                            onSetBiometricEnabled(targetEnabled)
+                                        } else if (targetEnabled && biometricAvailable) {
+                                            activeBiometricPrompt?.cancelAuthentication()
+                                            activeBiometricPrompt = BiometricAuthHelper.authenticate(
+                                                activity = activity,
+                                                title = "Enable Biometric Unlock",
+                                                subtitle = "Confirm your fingerprint or face to lock Apna Hisaab",
+                                                negativeButtonText = "Cancel",
+                                                allowDeviceCredential = false
+                                            ) { outcome ->
+                                                activeBiometricPrompt = null
+                                                when (outcome) {
+                                                    is BiometricAuthOutcome.Succeeded -> {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        onSetBiometricEnabled(true)
+                                                    }
+                                                    is BiometricAuthOutcome.FailedAttempt ->
+                                                        onEmitMessage("Biometric not recognized. Try again.")
+                                                    is BiometricAuthOutcome.Canceled -> Unit
+                                                    is BiometricAuthOutcome.Lockout ->
+                                                        onEmitMessage(outcome.message)
+                                                    is BiometricAuthOutcome.Error ->
+                                                        onEmitMessage(outcome.message)
+                                                }
+                                            }
+                                        } else if (!targetEnabled && biometricAvailable) {
+                                            activeBiometricPrompt?.cancelAuthentication()
+                                            activeBiometricPrompt = BiometricAuthHelper.authenticate(
+                                                activity = activity,
+                                                title = "Disable Biometric Unlock",
+                                                subtitle = "Confirm your identity to turn off biometric lock",
+                                                negativeButtonText = "Cancel",
+                                                allowDeviceCredential = false
+                                            ) { outcome ->
+                                                activeBiometricPrompt = null
+                                                when (outcome) {
+                                                    is BiometricAuthOutcome.Succeeded -> {
+                                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                        onSetBiometricEnabled(false)
+                                                    }
+                                                    is BiometricAuthOutcome.FailedAttempt ->
+                                                        onEmitMessage("Biometric not recognized. Lock remains enabled.")
+                                                    is BiometricAuthOutcome.Canceled -> Unit
+                                                    is BiometricAuthOutcome.Lockout ->
+                                                        onEmitMessage(outcome.message)
+                                                    is BiometricAuthOutcome.Error ->
+                                                        onEmitMessage(outcome.message)
+                                                }
+                                            }
+                                        } else if (!targetEnabled) {
+                                            // Biometrics removed on device; allow turning off so user isn't trapped.
+                                            onSetBiometricEnabled(false)
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("settings_biometric_switch")
+                                )
+                            }
+                        }
+
+                        if (settings.isAppLockEnabled) {
                             Spacer(Modifier.height(KhataTokens.SpacingMd))
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            Spacer(Modifier.height(KhataTokens.SpacingMd))
+                            Spacer(Modifier.height(KhataTokens.SpacingSm))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                    Icon(Icons.Outlined.Fingerprint, contentDescription = "Biometric unlock", tint = MaterialTheme.colorScheme.primary)
-                                    Spacer(Modifier.width(KhataTokens.ItemSpacing))
-                                    Column {
-                                        Text("Biometric Unlock", style = MaterialTheme.typography.titleSmall)
-                                        Text(
-                                            if (biometricAvailable) "Unlock using fingerprint or face"
-                                            else "No biometrics enrolled on this device",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                GlassSwitch(
-                                    checked = settings.biometricEnabled,
-                                    onCheckedChange = onSetBiometricEnabled,
-                                    enabled = biometricAvailable,
-                                    modifier = Modifier.testTag("settings_biometric_switch")
+                                Text(
+                                    text = "App locks automatically when you leave",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                TextButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        onLockApp()
+                                    },
+                                    modifier = Modifier.testTag("settings_lock_now_button")
+                                ) {
+                                    Text("Lock Now")
+                                }
                             }
                         }
                     }
@@ -847,7 +973,15 @@ fun SettingsScreen(
         GlassDialog(
             onDismissRequest = { showDisablePinConfirm = false },
             title = { Text("Disable App Lock PIN?") },
-            text = { Text("Anyone with access to this phone will be able to open Apna Hisaab without entering a PIN.") },
+            text = {
+                Text(
+                    if (settings.biometricEnabled) {
+                        "Your PIN will be removed. Biometric unlock (fingerprint or face) will stay active to protect your ledger."
+                    } else {
+                        "Anyone with access to this phone will be able to open Apna Hisaab without entering a PIN."
+                    }
+                )
+            },
             confirmButton = {
                 GlassButton(
                     onClick = {
