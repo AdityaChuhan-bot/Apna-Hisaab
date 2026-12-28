@@ -62,9 +62,13 @@ fun GlassDialog(
 ) {
     val khataColors = LocalKhataColors.current
     val shape = remember { RoundedCornerShape(24.dp) }
-    val borderBrush = remember(khataColors.glassBorderTop, khataColors.glassBorderBottom) {
+    val borderBrush = remember(khataColors.isDark) {
         Brush.linearGradient(
-            colors = listOf(khataColors.glassBorderTop, khataColors.glassBorderBottom),
+            colors = if (khataColors.isDark) {
+                listOf(Color(0x52E4F5EC), Color(0x2E34D399), Color(0x2CE8BA60))
+            } else {
+                listOf(Color(0xC8FFFFFF), Color(0x4010B981), Color(0x2E145A43))
+            },
             start = Offset.Zero,
             end = Offset(720f, 720f)
         )
@@ -76,9 +80,11 @@ fun GlassDialog(
     ) {
         BoundedGlassBackdropBox(
             shape = shape,
-            fillColor = khataColors.effectiveGlassSheetSurface,
-            border = BorderStroke(0.75.dp, khataColors.glassBorderTop),
-            shadowElevation = 8.dp,
+            fillColor = khataColors.effectiveGlassSheetSurface.copy(
+                alpha = if (khataColors.isDark) 0.90f else 0.92f
+            ),
+            border = BorderStroke(1.dp, borderBrush),
+            shadowElevation = 10.dp,
             shadowColor = khataColors.glassShadow,
             isDark = khataColors.isDark,
             modifier = modifier
@@ -159,20 +165,34 @@ fun GlassBottomSheet(
         sheetState = sheetState,
         modifier = modifier,
         shape = shape,
-        containerColor = khataColors.effectiveGlassSheetSurface,
+        containerColor = khataColors.effectiveGlassSheetSurface.copy(
+            alpha = if (khataColors.isDark) 0.92f else 0.94f
+        ),
         contentColor = MaterialTheme.colorScheme.onSurface,
         tonalElevation = 0.dp,
-        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.46f),
+        scrimColor = MaterialTheme.colorScheme.scrim.copy(alpha = 0.42f),
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
         dragHandle = {
             BottomSheetDefaults.DragHandle(
-                color = khataColors.glassBorderBottom.copy(alpha = if (khataColors.isDark) 0.85f else 0.75f)
+                color = if (khataColors.isDark) Color(0x66E4F5EC) else Color(0x40145A43)
             )
         }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0xFF10B981).copy(alpha = if (khataColors.isDark) 0.14f else 0.08f),
+                                Color.Transparent,
+                                Color.Transparent,
+                                Color(0xFFE5B55E).copy(alpha = if (khataColors.isDark) 0.12f else 0.07f)
+                            )
+                        )
+                    )
+                }
                 .navigationBarsPadding()
                 .imePadding(),
             content = content
@@ -193,8 +213,14 @@ fun GlassDropdownMenu(
 ) {
     val khataColors = LocalKhataColors.current
     val shape = remember { RoundedCornerShape(KhataTokens.CardRadius) }
-    val borderBrush = remember(khataColors.glassBorderTop, khataColors.glassBorderBottom) {
-        Brush.linearGradient(listOf(khataColors.glassBorderTop, khataColors.glassBorderBottom))
+    val borderBrush = remember(khataColors.isDark) {
+        Brush.linearGradient(
+            if (khataColors.isDark) {
+                listOf(Color(0x52E4F5EC), Color(0x3034D399), Color(0x28E8BA60))
+            } else {
+                listOf(Color(0xC8FFFFFF), Color(0x3810B981), Color(0x2C145A43))
+            }
+        )
     }
 
     DropdownMenu(
@@ -202,9 +228,11 @@ fun GlassDropdownMenu(
         onDismissRequest = onDismissRequest,
         offset = offset,
         shape = shape,
-        containerColor = khataColors.effectiveGlassSheetSurface,
+        containerColor = khataColors.effectiveGlassSheetSurface.copy(
+            alpha = if (khataColors.isDark) 0.90f else 0.92f
+        ),
         tonalElevation = 0.dp,
-        shadowElevation = 8.dp,
+        shadowElevation = 10.dp,
         border = BorderStroke(1.dp, borderBrush),
         modifier = modifier,
         content = content

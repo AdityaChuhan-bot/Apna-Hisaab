@@ -291,7 +291,7 @@ fun GlassSwitch(
         } else if (animPrefs.reduceMotion) {
             KhataMotion.tweenSpec(animPrefs, 110, essential = true)
         } else {
-            spring(dampingRatio = 0.78f, stiffness = 480f)
+            spring(dampingRatio = 0.58f, stiffness = 380f)
         },
         label = "glassSwitchThumbPos"
     )
@@ -428,8 +428,9 @@ fun GlassSwitch(
                 cornerRadiusPx = lensRadius,
                 lensClarity = lensClarity,
                 isDark = khataColors.isDark,
+                showAmbientPrism = enabled,
                 underlay = {
-                    scale(scaleX = 1.15f, scaleY = 1.24f, pivot = Offset(centerX, centerY)) {
+                    scale(scaleX = 1.22f, scaleY = 1.32f, pivot = Offset(centerX, centerY)) {
                         drawSwitchTrack(thumbOffsetFraction)
                     }
                 }
@@ -441,7 +442,7 @@ fun GlassSwitch(
                 glyphRadius = (effH * 0.25f).coerceAtLeast(4.5.dp.toPx()),
                 fraction = thumbOffsetFraction,
                 tint = lerpColor(
-                    if (khataColors.isDark) Color(0xFFDCE9FC) else Color(0xFF475569),
+                    if (khataColors.isDark) Color(0xFFE4F5EC) else Color(0xFF47574E),
                     checkedTrackColor,
                     thumbOffsetFraction
                 ),
@@ -618,7 +619,7 @@ fun GlassSlider(
         } else if (animPrefs.reduceMotion) {
             KhataMotion.tweenSpec(animPrefs, 110, essential = true)
         } else {
-            spring(dampingRatio = 0.80f, stiffness = 480f)
+            spring(dampingRatio = 0.60f, stiffness = 400f)
         },
         label = "glassSliderFraction"
     )
@@ -769,7 +770,7 @@ fun GlassSlider(
                             } else if (khataColors.isDark) {
                                 Color.White.copy(alpha = 0.28f)
                             } else {
-                                Color(0xFF0F1F3D).copy(alpha = 0.18f)
+                                Color(0xFF145A43).copy(alpha = 0.20f)
                             },
                             radius = dotRadius,
                             center = Offset(dotX, centerY)
@@ -801,8 +802,9 @@ fun GlassSlider(
                 cornerRadiusPx = lensRadius,
                 lensClarity = lensClarity,
                 isDark = khataColors.isDark,
+                showAmbientPrism = enabled,
                 underlay = {
-                    scale(scaleX = 1.06f, scaleY = 1.42f, pivot = Offset(thumbCenterX, centerY)) {
+                    scale(scaleX = 1.12f, scaleY = 1.48f, pivot = Offset(thumbCenterX, centerY)) {
                         drawTrackAndLiquid(animatedFraction)
                     }
                 }
@@ -839,24 +841,28 @@ fun GlassFAB(
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
 ) {
     val khataColors = LocalKhataColors.current
-    val fabSurface = containerColor ?: if (khataColors.isDark) GlassFabSurfaceDark else GlassFabSurfaceLight
+    val fabSurface = containerColor ?: if (khataColors.isDark) GlassFabSurfaceDark.copy(alpha = 0.88f) else GlassFabSurfaceLight.copy(alpha = 0.90f)
     val fabRim = borderColor ?: if (khataColors.isDark) GlassFabBorderDark else GlassFabBorderLight
-    val borderBrush = remember(fabRim, khataColors.glassBorderBottom) {
+    val borderBrush = remember(fabRim, khataColors.isDark) {
         Brush.linearGradient(
-            colors = listOf(fabRim, khataColors.glassBorderBottom.copy(alpha = 0.6f))
+            colors = listOf(
+                Color(0x80E4F5EC),
+                fabRim,
+                Color(0x55E8BA60)
+            )
         )
     }
 
     BoundedGlassBackdropBox(
         shape = shape,
         fillColor = fabSurface,
-        border = BorderStroke(1.dp, borderBrush),
+        border = BorderStroke(1.1.dp, borderBrush),
         blurRadius = 12.dp,
-        shadowElevation = 6.dp,
+        shadowElevation = 8.dp,
         shadowColor = khataColors.heroShadow,
         isDark = true,
-        highlightTop = Color.Transparent,
-        highlightBottom = Color.Transparent,
+        highlightTop = Color(0x30E4F5EC),
+        highlightBottom = Color(0x22E8BA60),
         modifier = modifier
             .pressScale(interactionSource, pressedScale = 0.92f)
             .semantics(mergeDescendants = true) {}

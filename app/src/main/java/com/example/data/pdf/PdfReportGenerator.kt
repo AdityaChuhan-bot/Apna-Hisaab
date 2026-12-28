@@ -42,13 +42,13 @@ class PdfReportGenerator(private val context: Context) {
         private const val CONTENT_WIDTH = PAGE_WIDTH - (MARGIN * 2)
     }
 
-    private val primaryColor = Color.rgb(15, 31, 61)     // Navy Platinum Primary #0F1F3D
-    private val greenColor = Color.rgb(13, 138, 98)      // Navy Platinum Refined Emerald #0D8A62
-    private val redColor = Color.rgb(200, 62, 77)        // Navy Platinum Crimson #C83E4D
-    private val darkText = Color.rgb(13, 21, 38)         // Navy Platinum Main Text #0D1526
-    private val mutedText = Color.rgb(91, 103, 122)      // Navy Platinum Cool Grey #5B677A
-    private val borderColor = Color.rgb(223, 229, 238)   // Navy Platinum Border #DFE5EE
-    private val tintFill = Color.rgb(236, 239, 244)      // Navy Platinum Secondary Surface #ECEFF4
+    private val primaryColor = Color.rgb(20, 90, 67)     // Obsidian Forest Primary #145A43
+    private val greenColor = Color.rgb(13, 138, 98)      // Refined Emerald #0D8A62
+    private val redColor = Color.rgb(200, 62, 77)        // Crimson #C83E4D
+    private val darkText = Color.rgb(20, 28, 24)         // Main Text #141C18
+    private val mutedText = Color.rgb(85, 97, 90)        // Muted Sage #55615A
+    private val borderColor = Color.rgb(223, 229, 220)   // Border #DFE5DC
+    private val tintFill = Color.rgb(237, 240, 234)      // Secondary Surface #EDF0EA
 
     /**
      * Generates a complete Customer/Supplier Account Statement PDF with multi-page pagination.

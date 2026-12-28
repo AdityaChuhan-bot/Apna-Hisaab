@@ -42,13 +42,13 @@ enum class BusinessCardTheme(
         badgeBg = Color.parseColor("#18135D66")
     ),
     MIDNIGHT_OBSIDIAN(
-        label = "Midnight Slate",
-        bgStart = Color.parseColor("#0F172A"),
-        bgEnd = Color.parseColor("#1E293B"),
-        accent = Color.parseColor("#38BDF8"),
+        label = "Obsidian Forest",
+        bgStart = Color.parseColor("#0D1713"),
+        bgEnd = Color.parseColor("#18342A"),
+        accent = Color.parseColor("#E5B55E"),
         textPrimary = Color.WHITE,
-        textSecondary = Color.parseColor("#CBD5E1"),
-        badgeBg = Color.parseColor("#2438BDF8")
+        textSecondary = Color.parseColor("#CFE0D6"),
+        badgeBg = Color.parseColor("#24E5B55E")
     ),
     SAFFRON_VYAPAR(
         label = "Saffron Vyapar",

@@ -53,6 +53,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -78,6 +79,7 @@ import com.example.ui.theme.KhataTokens
 import com.example.ui.theme.LocalAnimationPreferences
 import com.example.ui.theme.LocalKhataColors
 import com.example.ui.theme.pressScale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Immutable
@@ -127,18 +129,33 @@ fun GlassBottomNavigation(
         } else if (animPrefs.reduceMotion) {
             KhataMotion.tweenSpec(animPrefs, 120, essential = true)
         } else {
-            spring(dampingRatio = 0.80f, stiffness = 460f)
+            spring(dampingRatio = 0.58f, stiffness = 380f)
         },
         label = "glassBottomNavIndicator"
+    )
+    val baseDragClarity by animateFloatAsState(
+        targetValue = if (isDragging) 0.92f else 0.22f,
+        animationSpec = if (!animPrefs.allowEssentialMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 420f),
+        label = "glassBottomNavLensClarity"
     )
 
     val dockShape = remember { RoundedCornerShape(28.dp) }
     val indicatorShape = remember { RoundedCornerShape(22.dp) }
-    val border = remember(khataColors.glassBorderTop) {
-        BorderStroke(0.75.dp, khataColors.glassBorderTop)
+    val borderBrush = remember(khataColors.isDark) {
+        Brush.linearGradient(
+            if (khataColors.isDark) {
+                listOf(Color(0x52E4F5EC), Color(0x3234D399), Color(0x2EE8BA60))
+            } else {
+                listOf(Color(0xD4FFFFFF), Color(0x3E10B981), Color(0x2A145A43))
+            },
+            start = Offset.Zero,
+            end = Offset(900f, 180f)
+        )
     }
+    val border = remember(borderBrush) { BorderStroke(1.dp, borderBrush) }
+    val dockFill = if (khataColors.isDark) Color(0xC4121D19) else Color(0xCEFFFFFF)
     val indicatorTint = if (khataColors.isDark) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.56f)
     } else {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.11f)
     }
@@ -151,9 +168,9 @@ fun GlassBottomNavigation(
     ) {
         BoundedGlassBackdropBox(
             shape = dockShape,
-            fillColor = khataColors.glassBarSurface,
+            fillColor = dockFill,
             border = border,
-            shadowElevation = 4.dp,
+            shadowElevation = 8.dp,
             shadowColor = khataColors.glassShadow,
             isDark = khataColors.isDark,
             modifier = Modifier.fillMaxWidth()
@@ -206,14 +223,27 @@ fun GlassBottomNavigation(
 
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val slotW = size.width / items.size
-                    val left = (slotW * animatedIndex).coerceIn(0f, (size.width - slotW).coerceAtLeast(0f))
+                    val baseLeft = (slotW * animatedIndex).coerceIn(0f, (size.width - slotW).coerceAtLeast(0f))
+                    val travelFactor = if (animPrefs.allowDecorativeMotion) {
+                        (abs(targetIndex - animatedIndex) * 1.4f).coerceIn(0f, 1f)
+                    } else {
+                        0f
+                    }
+                    // Fluid liquid droplet stretch when sliding fast or dragging
+                    val stretchAmount = if (isDragging) 0.10f else travelFactor * 0.14f
+                    val pillW = (slotW * (1f + stretchAmount)).coerceAtMost(size.width)
+                    val pillH = size.height * (1f - stretchAmount * 0.28f)
+                    val centerX = (baseLeft + slotW / 2f).coerceIn(pillW / 2f, (size.width - pillW / 2f).coerceAtLeast(pillW / 2f))
+                    val pillTop = (size.height - pillH) / 2f
+                    val effectiveClarity = maxOf(baseDragClarity, 0.22f + 0.68f * travelFactor).coerceIn(0f, 0.94f)
                     drawLiquidGlassLens(
-                        topLeft = Offset(left, 0f),
-                        lensSize = Size(slotW, size.height),
+                        topLeft = Offset(centerX - pillW / 2f, pillTop),
+                        lensSize = Size(pillW, pillH),
                         cornerRadiusPx = pillRadiusPx,
-                        lensClarity = if (isDragging) 0.45f else 0.08f,
+                        lensClarity = effectiveClarity,
                         isDark = khataColors.isDark,
-                        tintColor = indicatorTint
+                        tintColor = indicatorTint,
+                        showAmbientPrism = true
                     )
                 }
 
@@ -261,12 +291,14 @@ fun GlassBottomNavigation(
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 Box {
+                                    val proximity = (1f - abs(animatedIndex - idx)).coerceIn(0f, 1f)
                                     AnimatedGlassNavIcon(
                                         route = item.route,
                                         selected = isVisuallyFocused,
                                         tint = tintColor,
                                         contentDescription = item.label,
-                                        iconSize = 22.dp
+                                        iconSize = 26.dp,
+                                        proximity = proximity
                                     )
                                     if (item.badgeCount > 0) {
                                         Box(
@@ -331,9 +363,14 @@ fun GlassTabBar(
         } else if (animPrefs.reduceMotion) {
             KhataMotion.tweenSpec(animPrefs, 120, essential = true)
         } else {
-            spring(dampingRatio = 0.80f, stiffness = 460f)
+            spring(dampingRatio = 0.60f, stiffness = 400f)
         },
         label = "glassTabIndicator"
+    )
+    val baseTabClarity by animateFloatAsState(
+        targetValue = if (isDragging && enabled) 0.88f else 0.16f,
+        animationSpec = if (!animPrefs.allowEssentialMotion) snap() else spring(dampingRatio = 0.72f, stiffness = 420f),
+        label = "glassTabClarity"
     )
 
     val outerShape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
@@ -421,13 +458,26 @@ fun GlassTabBar(
             } else {
                 Color.Transparent
             }
+            val tabTravel = if (animPrefs.allowDecorativeMotion) {
+                (abs(targetIndex - animatedIndex) * 1.4f).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            val stretch = if (isDragging && enabled) 0.08f else tabTravel * 0.10f
+            val effW = (slotW * (1f + stretch)).coerceAtMost(innerW)
+            val effH = innerH * (1f - stretch * 0.24f)
+            val baseCenter = padPx + slotW * animatedIndex + slotW / 2f
+            val clampedCenter = baseCenter.coerceIn(padPx + effW / 2f, (size.width - padPx - effW / 2f).coerceAtLeast(padPx + effW / 2f))
+            val lensTop = padPx + (innerH - effH) / 2f
+            val effectiveTabClarity = if (enabled) maxOf(baseTabClarity, 0.16f + 0.66f * tabTravel).coerceIn(0f, 0.90f) else 0f
             drawLiquidGlassLens(
-                topLeft = Offset(lensLeft, padPx),
-                lensSize = Size(slotW, innerH),
+                topLeft = Offset(clampedCenter - effW / 2f, lensTop),
+                lensSize = Size(effW, effH),
                 cornerRadiusPx = pillRadiusPx,
-                lensClarity = if (isDragging && enabled) 0.42f else 0.0f,
+                lensClarity = effectiveTabClarity,
                 isDark = khataColors.isDark,
-                tintColor = lensTint
+                tintColor = lensTint,
+                showAmbientPrism = enabled
             )
         }
 
@@ -499,10 +549,27 @@ fun GlassToolbar(
     val haptic = LocalHapticFeedback.current
     val khataColors = LocalKhataColors.current
 
+    val toolbarFill = if (khataColors.isDark) Color(0xCC121D19) else Color(0xD6FFFFFF)
+    val prismHairline = Brush.horizontalGradient(
+        colorStops = if (khataColors.isDark) {
+            arrayOf(
+                0f to Color(0x4734D399),
+                0.5f to khataColors.glassBorderBottom,
+                1f to Color(0x47E8BA60)
+            )
+        } else {
+            arrayOf(
+                0f to Color(0x3D10B981),
+                0.5f to khataColors.glassBorderBottom,
+                1f to Color(0x3DD99B26)
+            )
+        }
+    )
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(khataColors.glassBarSurface)
+            .background(toolbarFill)
     ) {
         TopAppBar(
             windowInsets = WindowInsets(0, 0, 0, 0),
@@ -557,9 +624,11 @@ fun GlassToolbar(
                 scrolledContainerColor = Color.Transparent
             )
         )
-        HorizontalDivider(
-            thickness = KhataTokens.DividerThickness,
-            color = khataColors.glassBorderBottom
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(KhataTokens.DividerThickness)
+                .background(prismHairline)
         )
     }
 }

@@ -10,16 +10,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.KhataTokens
@@ -27,16 +33,16 @@ import com.example.ui.theme.LocalKhataColors
 import com.example.ui.theme.pressScale
 
 /**
- * Semantic translucency tiers for Apna Hisaab frosted glass surfaces.
+ * Semantic translucency tiers for Apna Hisaab Liquid Glass surfaces.
  */
 enum class GlassSurfaceTier {
-    /** Very light translucent glass for nested rows and inline insets. */
+    /** Light translucent glass for nested rows and inline insets. */
     SUBTLE,
 
-    /** Standard frosted translucent card with clean uniform hairline border. */
+    /** Frosted Liquid Glass card with luminous double-wall bevel and ambient color bleed. */
     FROSTED,
 
-    /** Prominent floating container (dock, dialogs, sheets). */
+    /** Prominent floating container (bottom dock, dialogs, sheets, FAB). */
     PROMINENT,
 
     /** Compact pill/chip glass surface. */
@@ -60,53 +66,81 @@ fun rememberGlassSurfaceColors(
     customBorderColor: Color? = null
 ): GlassSurfaceColors {
     val khataColors = LocalKhataColors.current
+    val isDark = khataColors.isDark
     val fill = customContainerColor ?: when (tier) {
-        GlassSurfaceTier.SUBTLE -> khataColors.glassSurface.copy(
-            alpha = if (khataColors.isDark) 0.56f else 0.62f
-        )
-        GlassSurfaceTier.FROSTED -> khataColors.glassSurface
-        GlassSurfaceTier.PROMINENT -> khataColors.glassBarSurface
-        GlassSurfaceTier.PILL -> khataColors.glassSurface.copy(
-            alpha = if (khataColors.isDark) 0.66f else 0.72f
-        )
+        GlassSurfaceTier.SUBTLE -> if (isDark) Color(0x8A17221E) else Color(0x9EFFFFFF)
+        GlassSurfaceTier.FROSTED -> if (isDark) Color(0xAD16211D) else Color(0xC2FFFFFF)
+        GlassSurfaceTier.PROMINENT -> if (isDark) Color(0xCC121C18) else Color(0xDAFFFFFF)
+        GlassSurfaceTier.PILL -> if (isDark) Color(0xA61A2823) else Color(0xB8FFFFFF)
     }
-    val border = customBorderColor ?: khataColors.glassBorderTop
+    val borderTop = customBorderColor ?: if (isDark) Color(0x52E4F5EC) else Color(0xC4FFFFFF)
+    val borderBottom = customBorderColor?.copy(alpha = 0.55f)
+        ?: if (isDark) Color(0x3058CFA2) else Color(0x2E145A43)
+    val highlightTop = if (isDark) Color(0x22E4F5EC) else Color(0x40FFFFFF)
+    val highlightBottom = if (isDark) Color(0x16E8BA60) else Color(0x1210B981)
 
-    return remember(fill, border, khataColors) {
+    return remember(fill, borderTop, borderBottom, highlightTop, highlightBottom, khataColors) {
         GlassSurfaceColors(
             fill = fill,
-            borderTop = border,
-            borderBottom = border,
-            highlightTop = Color.Transparent,
-            highlightBottom = Color.Transparent,
+            borderTop = borderTop,
+            borderBottom = borderBottom,
+            highlightTop = highlightTop,
+            highlightBottom = highlightBottom,
             shadow = khataColors.glassShadow
         )
     }
 }
 
 /**
- * Lightweight neutral modifier kept for API compatibility.
- * Intentionally avoids white glare lines, diagonal corner reflections, or offscreen
- * layer allocations so frosted cards stay crisp, calm, and fast on all devices.
+ * Native Compose Liquid Glass surface refraction modifier:
+ * Draws a gentle concave frosted glass vertical tint + subtle left/right chromatic prism rim
+ * so buttons, badges, search bars, and icon orbs feel genuinely glass-layered on API 24–36
+ * without harsh white overhead glare lines.
  */
-@Suppress("UNUSED_PARAMETER")
 fun Modifier.liquidGlassRefraction(
     highlightTop: Color,
     highlightBottom: Color,
     isDark: Boolean,
     rimHighlightFraction: Float = 0.84f,
     tintColor: Color = Color.Transparent
-): Modifier = if (tintColor.alpha > 0.001f) {
-    this.background(tintColor.copy(alpha = if (isDark) 0.03f else 0.02f))
-} else {
-    this
+): Modifier = this.drawBehind {
+    if (tintColor.alpha > 0.001f) {
+        drawRect(color = tintColor.copy(alpha = if (isDark) 0.08f else 0.05f))
+    }
+
+    val safeTop = if (highlightTop.alpha > 0.001f) highlightTop else if (isDark) Color(0x14E4F5EC) else Color(0x26FFFFFF)
+    val safeBottom = if (highlightBottom.alpha > 0.001f) highlightBottom else if (isDark) Color(0x10E8BA60) else Color(0x0E10B981)
+    val endY = (size.height * rimHighlightFraction.coerceIn(0.4f, 1f)).coerceAtLeast(1f)
+
+    drawRect(
+        brush = Brush.verticalGradient(
+            colors = listOf(
+                safeTop.copy(alpha = (safeTop.alpha * 0.72f).coerceIn(0f, 0.28f)),
+                Color.Transparent,
+                safeBottom.copy(alpha = (safeBottom.alpha * 0.78f).coerceIn(0f, 0.22f))
+            ),
+            startY = 0f,
+            endY = endY
+        )
+    )
+
+    // Delicate symmetric left/right prism edge glow (emerald mint / warm gold chromatic hint)
+    drawRect(
+        brush = Brush.horizontalGradient(
+            colors = listOf(
+                Color(0xFF10B981).copy(alpha = if (isDark) 0.10f else 0.06f),
+                Color.Transparent,
+                Color.Transparent,
+                Color(0xFFE5B55E).copy(alpha = if (isDark) 0.09f else 0.06f)
+            )
+        )
+    )
 }
 
 /**
- * Lightweight frosted translucent container without fake RenderEffect blur passes.
- * Renders in a single clean GPU pass (zero wasted offscreen blur textures on API 24–36),
- * with crisp rounded clipping, clean uniform hairline border, and subtle elevation shadow
- * strictly when requested.
+ * Floating Liquid Glass container for bottom dock, dialogs, dropdowns, and FABs.
+ * Combines translucent frosted fill, balanced vertical internal sheen, curved chromatic
+ * inner bezel, crisp diagonal border, and soft ambient shadow.
  */
 @Suppress("UNUSED_PARAMETER")
 @Composable
@@ -123,6 +157,17 @@ fun BoundedGlassBackdropBox(
     highlightBottom: Color = Color.Transparent,
     content: @Composable BoxScope.() -> Unit
 ) {
+    val effectiveHighlightTop = if (highlightTop.alpha > 0.001f) {
+        highlightTop
+    } else {
+        if (isDark) Color(0x18E4F5EC) else Color(0x36FFFFFF)
+    }
+    val effectiveHighlightBottom = if (highlightBottom.alpha > 0.001f) {
+        highlightBottom
+    } else {
+        if (isDark) Color(0x14E8BA60) else Color(0x1410B981)
+    }
+
     Box(
         modifier = modifier
             .then(
@@ -139,16 +184,34 @@ fun BoundedGlassBackdropBox(
             )
             .clip(shape)
             .background(fillColor, shape)
+            .drawBehind {
+                // Soft internal Liquid Glass sheen
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(effectiveHighlightTop, Color.Transparent, effectiveHighlightBottom)
+                    )
+                )
+                // Subtle symmetric left/right prism edge glow (emerald mint / warm gold)
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(
+                            Color(0xFF10B981).copy(alpha = if (isDark) 0.12f else 0.07f),
+                            Color.Transparent,
+                            Color.Transparent,
+                            Color(0xFFE5B55E).copy(alpha = if (isDark) 0.10f else 0.06f)
+                        )
+                    )
+                )
+            }
             .then(if (border != null) Modifier.border(border, shape) else Modifier),
         content = content
     )
 }
 
 /**
- * High-performance translucent frosted GlassCard designed for 60–120fps scrolling.
- * Uses a single Surface pass (zero RenderEffect blur overhead, zero per-row shadow overdraw
- * inside LazyColumns, zero glaring white specular streaks) with a subtle Material You tonal tint
- * and a clean 0.75.dp hairline border.
+ * Rich translucent Liquid Glass card with luminous diagonal gradient border,
+ * soft frosted body depth, double-wall inner bevel ring, subtle edge prism,
+ * and spring pressScale interaction.
  */
 @Suppress("UNUSED_PARAMETER")
 @Composable
@@ -159,21 +222,31 @@ fun GlassCard(
     tier: GlassSurfaceTier = GlassSurfaceTier.FROSTED,
     containerColor: Color? = null,
     borderColor: Color? = null,
-    shadowElevation: Dp = 0.dp,
+    shadowElevation: Dp = 1.5.dp,
     enableBoundedBlur: Boolean = false,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val khataColors = LocalKhataColors.current
+    val isDark = khataColors.isDark
     val glassColors = rememberGlassSurfaceColors(
         tier = tier,
         customContainerColor = containerColor,
         customBorderColor = borderColor
     )
     val shape = remember(cornerRadius) { RoundedCornerShape(cornerRadius) }
-    val border = remember(glassColors.borderTop) {
-        BorderStroke(0.75.dp, glassColors.borderTop)
+    val borderBrush = remember(glassColors.borderTop, glassColors.borderBottom, isDark) {
+        Brush.linearGradient(
+            colors = listOf(
+                glassColors.borderTop,
+                if (isDark) Color(0x2834D399) else Color(0x40E2EFE8),
+                if (isDark) Color(0x26E8BA60) else glassColors.borderBottom
+            ),
+            start = Offset.Zero,
+            end = Offset(720f, 520f)
+        )
     }
+    val border = remember(borderBrush) { BorderStroke(1.dp, borderBrush) }
 
     val elevatedModifier = if (shadowElevation > 0.dp) {
         modifier.shadow(
@@ -186,15 +259,39 @@ fun GlassCard(
         modifier
     }
 
-    val primaryTint = MaterialTheme.colorScheme.primary
-    val subtleTintColor = if (containerColor == null) {
-        primaryTint.copy(alpha = if (khataColors.isDark) 0.03f else 0.018f)
-    } else {
-        Color.Transparent
+    val bodyGradient = remember(glassColors.highlightTop, glassColors.highlightBottom, isDark) {
+        Brush.verticalGradient(
+            colors = listOf(
+                glassColors.highlightTop.copy(alpha = if (isDark) 0.14f else 0.34f),
+                Color.Transparent,
+                glassColors.highlightBottom.copy(alpha = if (isDark) 0.10f else 0.10f)
+            )
+        )
     }
 
     val innerModifier = Modifier
-        .background(subtleTintColor)
+        .drawWithContent {
+            // Subtle curved frosted glass depth
+            drawRect(brush = bodyGradient)
+            // Delicate inner chromatic perimeter bevel
+            val inset = 1.dp.toPx()
+            val cr = (cornerRadius.toPx() - inset).coerceAtLeast(2f)
+            drawRoundRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(
+                        Color(0xFF10B981).copy(alpha = if (isDark) 0.16f else 0.10f),
+                        Color.Transparent,
+                        Color.Transparent,
+                        Color(0xFFE5B55E).copy(alpha = if (isDark) 0.14f else 0.09f)
+                    )
+                ),
+                topLeft = Offset(inset, inset),
+                size = Size((size.width - inset * 2f).coerceAtLeast(1f), (size.height - inset * 2f).coerceAtLeast(1f)),
+                cornerRadius = CornerRadius(cr, cr),
+                style = Stroke(width = 0.8.dp.toPx())
+            )
+            drawContent()
+        }
         .padding(contentPadding)
 
     if (onClick != null) {
@@ -202,7 +299,7 @@ fun GlassCard(
         Surface(
             onClick = onClick,
             interactionSource = interactionSource,
-            modifier = elevatedModifier.pressScale(interactionSource, pressedScale = 0.98f),
+            modifier = elevatedModifier.pressScale(interactionSource, pressedScale = 0.975f),
             shape = shape,
             color = glassColors.fill,
             border = border,

@@ -77,7 +77,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -112,7 +114,10 @@ import com.example.ui.theme.pressScale
 import com.example.util.DateUtils
 import com.example.util.MoneyUtils
 import java.io.File
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToLong
+import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -143,9 +148,9 @@ suspend fun SnackbarHostState.showErrorWithRetry(
 }
 
 /**
- * Lightweight Liquid Glass atmospheric canvas rendered behind the app shell.
- * Uses cached multi-stop smooth radial gradients via drawWithCache (zero offscreen GPU blur
- * passes and zero per-frame allocations) for silky 60–120fps scrolling on every Android device.
+ * Atmospheric Liquid Glass backdrop rendered behind the app shell.
+ * Soft sapphire, emerald, and violet/pearl radial orbs drift gently beneath the frosted cards
+ * so every translucent glass surface catches real ambient color (static when Reduce Motion is ON).
  */
 @Composable
 fun LiquidGlassBackdrop(
@@ -153,21 +158,70 @@ fun LiquidGlassBackdrop(
     content: @Composable BoxScope.() -> Unit
 ) {
     val khataColors = LocalKhataColors.current
+    val animPrefs = LocalAnimationPreferences.current
+    val isDark = khataColors.isDark
     val baseBg = MaterialTheme.colorScheme.background
-    val topTint = if (khataColors.isDark) Color(0xFF101B2E) else Color(0xFFEEF3FA)
-    val bottomTint = if (khataColors.isDark) Color(0xFF0A1420) else Color(0xFFF3F7F6)
+
+    val phase = if (animPrefs.allowDecorativeMotion) {
+        val transition = rememberInfiniteTransition(label = "liquid_backdrop_drift")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 16000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "liquid_backdrop_phase"
+        ).value
+    } else {
+        0f
+    }
+
+    val topTint = if (isDark) Color(0xFF0F1F19) else Color(0xFFF3F6F0)
+    val bottomTint = if (isDark) Color(0xFF0B1410) else Color(0xFFEDF5F0)
+    val primaryOrb = if (isDark) Color(0x3810B981) else Color(0x2810B981)
+    val accentOrb = if (isDark) Color(0x2CE8BA60) else Color(0x22E5A94C)
+    val violetOrb = if (isDark) Color(0x2434D399) else Color(0x1E6EE7B7)
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(baseBg)
-            .drawWithCache {
-                val bgBrush = Brush.verticalGradient(
-                    colors = listOf(topTint, baseBg, bottomTint)
+            .drawBehind {
+                val w = size.width
+                val h = size.height
+                val maxDim = size.maxDimension.coerceAtLeast(1f)
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(topTint, baseBg, bottomTint)
+                    )
                 )
-                onDrawBehind {
-                    drawRect(brush = bgBrush)
-                }
+                val driftX = sin(phase) * w * 0.08f
+                val driftY = cos(phase) * h * 0.05f
+
+                val c1 = Offset(w * 0.16f + driftX, h * 0.14f + driftY * 0.6f)
+                val r1 = maxDim * 0.56f
+                drawCircle(
+                    brush = Brush.radialGradient(listOf(primaryOrb, Color.Transparent), center = c1, radius = r1),
+                    radius = r1,
+                    center = c1
+                )
+
+                val c2 = Offset(w * 0.88f - driftX * 0.9f, h * 0.36f + driftY)
+                val r2 = maxDim * 0.52f
+                drawCircle(
+                    brush = Brush.radialGradient(listOf(accentOrb, Color.Transparent), center = c2, radius = r2),
+                    radius = r2,
+                    center = c2
+                )
+
+                val c3 = Offset(w * 0.42f + cos(phase) * w * 0.09f, h * 0.88f - driftY * 0.8f)
+                val r3 = maxDim * 0.58f
+                drawCircle(
+                    brush = Brush.radialGradient(listOf(violetOrb, Color.Transparent), center = c3, radius = r3),
+                    radius = r3,
+                    center = c3
+                )
             },
         content = content
     )
@@ -374,8 +428,8 @@ fun ShimmerListPlaceholder(
 }
 
 /**
- * Smoothly rolls rupee balances when decorative animations are active,
- * and snaps immediately when Animations are OFF or Reduce Motion is enabled.
+ * Smoothly counts rupee balances up from ₹0 on first load (and rolls between changes)
+ * when decorative animations are enabled, while snapping immediately for Reduce Motion.
  */
 @Composable
 fun AnimatedRupeeText(
@@ -385,14 +439,16 @@ fun AnimatedRupeeText(
     modifier: Modifier = Modifier,
     showSign: Boolean = false,
     maxLines: Int = 1,
-    @Suppress("UNUSED_PARAMETER") animateOnFirstLoad: Boolean = false,
-    durationMillis: Int = 240
+    animateOnFirstLoad: Boolean = false,
+    durationMillis: Int = KhataMotion.DURATION_AMOUNT_MS
 ) {
     val animPrefs = LocalAnimationPreferences.current
     val shouldAnimate = animPrefs.allowDecorativeMotion
-    val animatedPaise = remember { Animatable(paise.toFloat()) }
+    val animatedPaise = remember {
+        Animatable(if (animateOnFirstLoad && shouldAnimate) 0f else paise.toFloat())
+    }
 
-    LaunchedEffect(paise, shouldAnimate) {
+    LaunchedEffect(paise, shouldAnimate, animateOnFirstLoad) {
         if (!shouldAnimate) {
             animatedPaise.snapTo(paise.toFloat())
         } else if (animatedPaise.value.roundToLong() != paise) {
@@ -400,7 +456,7 @@ fun AnimatedRupeeText(
                 targetValue = paise.toFloat(),
                 animationSpec = KhataMotion.tweenSpec(
                     prefs = animPrefs,
-                    baseMs = durationMillis.coerceAtMost(260),
+                    baseMs = durationMillis,
                     easing = KhataMotion.AmountRollEasing,
                     essential = false
                 )
@@ -431,9 +487,35 @@ fun HeroGlassCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val khataColors = LocalKhataColors.current
+    val animPrefs = LocalAnimationPreferences.current
     val shape = remember { RoundedCornerShape(KhataTokens.HeroRadius) }
+
+    val auraPhase = if (animPrefs.allowDecorativeMotion) {
+        val transition = rememberInfiniteTransition(label = "hero_aura")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 9000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "hero_aura_phase"
+        ).value
+    } else {
+        0f
+    }
+
     val heroBorderBrush = remember(khataColors.heroBorder) {
-        Brush.linearGradient(colors = listOf(khataColors.heroBorder, khataColors.heroBorder))
+        Brush.linearGradient(
+            colors = listOf(
+                Color(0x66E4F5EC),
+                Color(0x3634D399),
+                khataColors.heroBorder,
+                Color(0x4CE8BA60)
+            ),
+            start = Offset.Zero,
+            end = Offset(920f, 620f)
+        )
     }
     val heroBgBrush = remember(khataColors.heroStart, khataColors.heroEnd) {
         Brush.linearGradient(
@@ -454,41 +536,65 @@ fun HeroGlassCard(
             )
             .clip(shape)
             .background(heroBgBrush)
-            .border(BorderStroke(KhataTokens.CardBorderWidth, heroBorderBrush), shape)
+            .border(BorderStroke(1.dp, heroBorderBrush), shape)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawWithCache {
+                .drawBehind {
                     val w = size.width
                     val h = size.height
-                    val maxDim = size.maxDimension
-                    val primaryCenter = Offset(w * 0.86f, h * 0.14f)
-                    val primaryRadius = (maxDim * 0.68f).coerceAtLeast(1f)
+                    val maxDim = size.maxDimension.coerceAtLeast(1f)
+                    val dx = sin(auraPhase) * w * 0.08f
+                    val dy = cos(auraPhase) * h * 0.12f
+
+                    val primaryCenter = Offset(w * 0.85f + dx, h * 0.16f + dy)
+                    val primaryRadius = maxDim * 0.72f
                     val primaryGlow = khataColors.heroMeshGlowPrimary
-                    val primaryMeshBrush = Brush.radialGradient(
-                        0.0f to primaryGlow,
-                        0.48f to primaryGlow.copy(alpha = primaryGlow.alpha * 0.42f),
-                        1.0f to Color.Transparent,
-                        center = primaryCenter,
-                        radius = primaryRadius
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0.0f to primaryGlow,
+                            0.48f to primaryGlow.copy(alpha = primaryGlow.alpha * 0.45f),
+                            1.0f to Color.Transparent,
+                            center = primaryCenter,
+                            radius = primaryRadius
+                        ),
+                        radius = primaryRadius,
+                        center = primaryCenter
                     )
 
-                    val accentCenter = Offset(w * 0.12f, h * 0.90f)
-                    val accentRadius = (maxDim * 0.56f).coerceAtLeast(1f)
+                    val accentCenter = Offset(w * 0.14f - dx * 0.8f, h * 0.88f - dy * 0.7f)
+                    val accentRadius = maxDim * 0.62f
                     val accentGlow = khataColors.heroMeshGlowAccent
-                    val accentMeshBrush = Brush.radialGradient(
-                        0.0f to accentGlow,
-                        0.48f to accentGlow.copy(alpha = accentGlow.alpha * 0.42f),
-                        1.0f to Color.Transparent,
-                        center = accentCenter,
-                        radius = accentRadius
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            0.0f to accentGlow,
+                            0.48f to accentGlow.copy(alpha = accentGlow.alpha * 0.45f),
+                            1.0f to Color.Transparent,
+                            center = accentCenter,
+                            radius = accentRadius
+                        ),
+                        radius = accentRadius,
+                        center = accentCenter
                     )
 
-                    onDrawBehind {
-                        drawCircle(brush = primaryMeshBrush, radius = primaryRadius, center = primaryCenter)
-                        drawCircle(brush = accentMeshBrush, radius = accentRadius, center = accentCenter)
-                    }
+                    // Delicate inner glass-thickness bevel inside hero card
+                    val inset = 1.5.dp.toPx()
+                    val cr = (KhataTokens.HeroRadius.toPx() - inset).coerceAtLeast(4f)
+                    drawRoundRect(
+                        brush = Brush.horizontalGradient(
+                            colors = listOf(
+                                Color(0x3034D399),
+                                Color.Transparent,
+                                Color.Transparent,
+                                Color(0x28E8BA60)
+                            )
+                        ),
+                        topLeft = Offset(inset, inset),
+                        size = Size((w - inset * 2f).coerceAtLeast(1f), (h - inset * 2f).coerceAtLeast(1f)),
+                        cornerRadius = CornerRadius(cr, cr),
+                        style = Stroke(width = 0.9.dp.toPx())
+                    )
                 }
                 .padding(KhataTokens.HeroPadding),
             content = content
@@ -531,6 +637,20 @@ fun CashflowSparkline(
 
     val strokePath = remember { Path() }
     val fillPath = remember { Path() }
+    val dotPulse = if (animPrefs.allowDecorativeMotion) {
+        val transition = rememberInfiniteTransition(label = "sparkline_pulse")
+        transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1800, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "sparkline_dot_pulse"
+        ).value
+    } else {
+        0f
+    }
 
     Canvas(
         modifier = modifier.semantics { this.contentDescription = contentDescription }
@@ -588,7 +708,7 @@ fun CashflowSparkline(
         drawPath(
             path = fillPath,
             brush = Brush.verticalGradient(
-                colors = listOf(lineColor.copy(alpha = 0.28f), Color.Transparent),
+                colors = listOf(lineColor.copy(alpha = 0.30f), Color.Transparent),
                 startY = 0f,
                 endY = h
             )
@@ -602,6 +722,13 @@ fun CashflowSparkline(
                 join = StrokeJoin.Round
             )
         )
+        if (animPrefs.allowDecorativeMotion && pVal > 0.85f) {
+            drawCircle(
+                color = lineColor.copy(alpha = (1f - dotPulse) * 0.38f),
+                radius = (3.5f + 6.5f * dotPulse).dp.toPx(),
+                center = Offset(lastX, lastY)
+            )
+        }
         drawCircle(
             color = lineColor.copy(alpha = 0.28f),
             radius = 5.5.dp.toPx(),

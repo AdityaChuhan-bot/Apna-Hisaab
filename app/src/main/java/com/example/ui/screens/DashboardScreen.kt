@@ -537,7 +537,8 @@ fun DashboardScreen(
                             AnimatedRupeeText(
                                 paise = summary.todayReceivedPaise,
                                 style = KhataNumericTypography.cardAmount,
-                                color = khataColors.receivable
+                                color = khataColors.receivable,
+                                animateOnFirstLoad = true
                             )
                         }
                         Column(
@@ -557,7 +558,8 @@ fun DashboardScreen(
                             AnimatedRupeeText(
                                 paise = summary.todayGivenPaise,
                                 style = KhataNumericTypography.cardAmount,
-                                color = khataColors.payable
+                                color = khataColors.payable,
+                                animateOnFirstLoad = true
                             )
                         }
                     }
@@ -779,7 +781,9 @@ fun DashboardScreen(
                         )
                         GlassCard(
                             modifier = Modifier
-                                .fillMaxWidth(),
+                                .fillMaxWidth()
+                                .springScrollReveal()
+                                .animateContentSize(KhataMotion.contentSizeSpec(animPrefs)),
                             contentPadding = KhataTokens.CardPadding
                         ) {
                             Row(
