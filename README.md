@@ -38,7 +38,7 @@ I built **Apna Hisaab** for two deeply scientific reasons:
 
 | Customers List | Highlights |
 | :---: | :--- |
-| <img src="docs/screenshots/customers.png" width="260" alt="Apna Hisaab Customers List" /> | - Keeps **Customers** (people who owe you) and **Suppliers** (people you're politely avoiding) in separate tabs.<br>- Instant search, sorting (**Recent**, **Highest Balance**, **A–Z**), and **Archive** for that one guy who finally cleared his tab from 2023.<br>- Pull names straight from your phone contacts so you don't have to type phone numbers like it's 2004. |
+| <img src="docs/screenshots/customers.png" width="260" alt="Apna Hisaab Customers List" /> | - Keeps **Customers** (people who owe you) and **Suppliers** (people you're politely avoiding) in separate tabs.<br>- Instant search, sorting (**Recent**, **Highest Balance**, **A–Z**), per-party **Credit Limits** with near/over-limit alerts, and **Archive** for that one guy who finally cleared his tab from 2023.<br>- Pull names straight from your phone contacts so you don't have to type phone numbers like it's 2004. |
 
 ### WhatsApp-Style Party Ledger
 
@@ -62,7 +62,7 @@ I built **Apna Hisaab** for two deeply scientific reasons:
 
 | Business Reports | Highlights |
 | :---: | :--- |
-| <img src="docs/screenshots/reports.png" width="260" alt="Apna Hisaab Reports Screen" /> | - Filter by date range and see exactly how much came in via Cash, UPI, and Bank Transfer.<br>- Export clean **PDF statements**, **CSV spreadsheets** (for your accountant or Excel obsession), or **Print** straight from your phone.<br>- Quick jump buttons to **Bills**, **Stock**, and **UPI QR**. |
+| <img src="docs/screenshots/reports.png" width="260" alt="Apna Hisaab Reports Screen" /> | - Filter by date range and see exactly how much came in via Cash, UPI, and Bank Transfer, plus a **Receivables Aging** breakdown (**0–30**, **31–60**, **61–90**, **90+ days**).<br>- Export clean **PDF statements**, **CSV spreadsheets**, **GST Summary CSV**, or **Print** straight from your phone.<br>- Quick jump buttons to **Bills**, **Stock**, and **UPI QR**. |
 
 ### Liquid Glass Look & Custom Animations
 
@@ -72,11 +72,19 @@ I built **Apna Hisaab** for two deeply scientific reasons:
 
 ### Extra Goodies (No Subscription Required)
 
+- **Multi-Business / Separate Books**: Create, edit, and switch between separate books for different shops, offices, or personal tracking.
+- **Recycle Bin**: Soft-deleted ledger and cashbook entries stay recoverable — restore, permanently delete, or empty the bin anytime.
+- **Recurring Entries**: Save weekly or monthly Cashbook and Ledger templates with **Log Now**, **Skip**, and active toggles.
+- **Enhanced GST Billing & Barcode Scanning**: Add **HSN/SAC codes**, toggle between **Intra-state (CGST + SGST)** and **Inter-state (IGST)** with live PDF breakdowns, export **GST Summary CSV**, and scan item barcodes/SKUs offline with your camera inside **Inventory** and **Billing**.
+- **Bluetooth Thermal Receipt Printing**: Print **58mm** or **80mm** ESC/POS receipts straight from Billing to paired Bluetooth printers.
+- **Home Screen Widget & App Icon Shortcuts**: Pin a live summary widget (**To Receive**, **To Pay**, **Today Cash Net**, and **+ Entry**), or long-press the app icon to jump directly to **Add Entry**, **New Bill**, or **Cashbook**.
+- **Daily Due-Date Digest & Bulk Overdue Queue**: Turn on an optional daily digest notification for overdue/due-today balances (or trigger **Send Digest Now**), and step through overdue parties one by one with **Walk Queue** inside **Reminders**.
+- **Automatic Scheduled Local Backups**: Schedule local backups (**Off**, **Daily**, **Weekly**, or **Monthly**) and optionally mirror them to a folder you pick on your device.
 - **Easy Migration Escape Hatch**: Import your old ledger PDF statements, CSVs, or JSON backups straight into Apna Hisaab and never look back.
 - **Daily Cashbook**: Track everyday Cash In and Cash Out alongside your main ledger.
-- **UPI QR, GST Billing, Inventory & Business Card**: Show your merchant UPI QR, generate GST PDF bills, keep an eye on low stock, and share a neat digital shop card.
+- **UPI QR, Inventory & Business Card**: Show your merchant UPI QR, keep an eye on low stock, and share a neat digital shop card.
 - **SMS & WhatsApp Receipts**: Prepare and optionally send payment confirmations and due reminders. Read the SMS cost notice below before enabling direct SMS.
-- **PIN & Biometric Lock + Encrypted Backups**: Lock your books with a 4–6 digit PIN or fingerprint, and save encrypted backups whenever you want.
+- **App Lock, Privacy & Encrypted Backups**: Lock your books with a 4–6 digit PIN or fingerprint, choose your **Auto-Lock Timeout** (**Immediate**, **1 min**, **5 min**, **15 min**), toggle **Hide Preview in Recents**, and save encrypted backups whenever you want.
 - **Languages**: Switch between **English**, **हिन्दी (Hindi)**, and **Hinglish**.
 - **Notification-Only App Updates**: Checks GitHub Releases when you're online and nudges you once if a newer version is out — never downloads anything behind your back.
 
@@ -100,7 +108,7 @@ Because Apna Hisaab is distributed via [GitHub Releases](https://github.com/Adit
 | **Language** | Kotlin |
 | **UI** | Jetpack Compose + Material 3 |
 | **Local Storage** | Room (SQLite) & DataStore — everything stays on your device |
-| **Extras** | AndroidX Biometric, Coil, ZXing (UPI QR), PDFBox (PDF statement import) |
+| **Extras** | AndroidX Biometric, CameraX, ZXing (UPI QR & barcode scanning), Coil, PDFBox (PDF statement import), `JobScheduler` (local backup & due-date digest jobs) |
 | **Android Support** | Android 7.0+ (`minSdk 24`) up to Android 16 (`targetSdk 36`) |
 
 ---
@@ -110,11 +118,13 @@ Because Apna Hisaab is distributed via [GitHub Releases](https://github.com/Adit
 | Permission | When It's Used | Why |
 | :--- | :--- | :--- |
 | `INTERNET` & `ACCESS_NETWORK_STATE` | Install-time | Used strictly to check [GitHub Releases](https://github.com/AdityaChuhan-bot/Len-Den/releases) for newer versions and download the APK only when you tap **Update**. Your ledger data never leaves your phone |
-| `POST_NOTIFICATIONS` | Optional (Android 13+, runtime) | Shows a single notification when a newer Apna Hisaab release is available |
+| `POST_NOTIFICATIONS` | Optional (Android 13+, runtime) | Shows update alerts and optional daily overdue/due-today digest notifications |
 | `REQUEST_INSTALL_PACKAGES` | Manual update only | Lets Apna Hisaab open Android's system PackageInstaller after you explicitly download a verified update APK |
 | `USE_BIOMETRIC` | Install-time | Fingerprint / face unlock if you turn on App Lock |
+| `CAMERA` | Optional (runtime) | Powers the offline CameraX + ZXing barcode / SKU scanner in **Inventory** and **Billing** |
+| `BLUETOOTH` / `BLUETOOTH_CONNECT` | Optional (runtime on Android 12+) | Connects to paired Bluetooth ESC/POS thermal printers (**58mm** / **80mm**) for printing receipts |
 | `SEND_SMS` | Optional (requested at runtime) | Used only for direct SMS sending when you choose that feature. SMS is sent through your SIM/mobile operator, not a free Apna Hisaab messaging service |
-| Photos & Files | Zero extra permissions | Uses Android's built-in Photo Picker and file picker — no creepy full-storage access |
+| Photos & Files | Zero extra permissions | Uses Android's built-in Photo Picker and file/folder pickers (including external backup mirroring) — no creepy full-storage access |
 
 ---
 
