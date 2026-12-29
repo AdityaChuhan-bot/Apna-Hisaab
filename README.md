@@ -70,23 +70,58 @@ I built **Apna Hisaab** for two deeply scientific reasons:
 | :---: | :--- |
 | <img src="docs/screenshots/settings_animations.png" width="260" alt="Apna Hisaab Settings Appearance and Animations" /> | - Smooth frosted-glass cards in both Light and Dark mode without melting your battery.<br>- Full **Animations** controls in Settings: turn them completely **Off** if you want pure speed, pick **Fade**, **Slide**, or **Glass Morph**, adjust speed (**Slow**, **Normal**, **Fast**), or toggle **Reduce Motion**.<br>- Works nicely on phones and tablets alike, and hides the bottom bar while you scroll. |
 
-### Extra Goodies (No Subscription Required)
+---
 
-- **Multi-Business / Separate Books**: Create, edit, and switch between separate books for different shops, offices, or personal tracking.
-- **Recycle Bin**: Soft-deleted ledger and cashbook entries stay recoverable — restore, permanently delete, or empty the bin anytime.
-- **Recurring Entries**: Save weekly or monthly Cashbook and Ledger templates with **Log Now**, **Skip**, and active toggles.
-- **Enhanced GST Billing & Barcode Scanning**: Add **HSN/SAC codes**, toggle between **Intra-state (CGST + SGST)** and **Inter-state (IGST)** with live PDF breakdowns, export **GST Summary CSV**, and scan item barcodes/SKUs offline with your camera inside **Inventory** and **Billing**.
-- **Bluetooth Thermal Receipt Printing**: Print **58mm** or **80mm** ESC/POS receipts straight from Billing to paired Bluetooth printers.
-- **Home Screen Widget & App Icon Shortcuts**: Pin a live summary widget (**To Receive**, **To Pay**, **Today Cash Net**, and **+ Entry**), or long-press the app icon to jump directly to **Add Entry**, **New Bill**, or **Cashbook**.
-- **Daily Due-Date Digest & Bulk Overdue Queue**: Turn on an optional daily digest notification for overdue/due-today balances (or trigger **Send Digest Now**), and step through overdue parties one by one with **Walk Queue** inside **Reminders**.
-- **Automatic Scheduled Local Backups**: Schedule local backups (**Off**, **Daily**, **Weekly**, or **Monthly**) and optionally mirror them to a folder you pick on your device.
-- **Easy Migration Escape Hatch**: Import your old ledger PDF statements, CSVs, or JSON backups straight into Apna Hisaab and never look back.
-- **Daily Cashbook**: Track everyday Cash In and Cash Out alongside your main ledger.
-- **UPI QR, Inventory & Business Card**: Show your merchant UPI QR, keep an eye on low stock, and share a neat digital shop card.
-- **SMS & WhatsApp Receipts**: Prepare and optionally send payment confirmations and due reminders. Read the SMS cost notice below before enabling direct SMS.
-- **App Lock, Privacy & Encrypted Backups**: Lock your books with a 4–6 digit PIN or fingerprint, choose your **Auto-Lock Timeout** (**Immediate**, **1 min**, **5 min**, **15 min**), toggle **Hide Preview in Recents**, and save encrypted backups whenever you want.
-- **Languages**: Switch between **English**, **हिन्दी (Hindi)**, and **Hinglish**.
-- **Notification-Only App Updates**: Checks GitHub Releases when you're online and nudges you once if a newer version is out — never downloads anything behind your back.
+## Complete Feature List
+
+Every feature below works **100% offline** (except optional GitHub Release update checks, WhatsApp/UPI app handoffs, and carrier SMS sending).
+
+### Dashboard, Parties & Ledger
+- **Live Dashboard Summary**: Shows **Net Balance**, **To Receive**, **To Pay**, and a **7-Day Flow** chart with quick actions for **Give Credit**, **Receive Payment**, **Add Customer**, **Add Supplier**, and **UPI QR**.
+- **Customers & Suppliers**: Separate tabs with instant search, sorting (**Recent**, **Highest Balance**, **A–Z**), category & address fields, opening balances, profile photos, **Archive** toggle, and direct import from phone contacts.
+- **Per-Party Credit Limits**: Set custom credit limits per party with near-limit and over-limit warning indicators on both the party list and party detail screen.
+- **WhatsApp-Style Party Ledger**: Chat-style credit/payment thread for every party, **One-Tap Settle ₹0**, due-date tracking, direct PDF statements, UPI collect links, and tap-to-edit entries with an **Undo** banner.
+- **Smart Add / Edit Entry Sheet**: Inline **math calculator** (`12*35+80` with **Apply + Save Formula**), payment methods (**Cash**, **UPI**, **Bank Transfer**, **Cheque**, **Card**, **Other**), optional category, UPI/reference number, due date, bill photo attachment (via zero-permission Photo Picker), 30-second duplicate-entry warning guard, and per-entry edit **History**.
+- **Full Transactions View & Audit Trail**: Global search across name, phone, amount, note, and UPI reference; date & type filters (**Today**, **7 Days**, **This Month**, **You Gave**, **You Got**) with live totals; immutable local **Audit Trail** logging every create, edit, delete, restore, and import.
+- **Recycle Bin**: Soft-deleted ledger and cashbook entries are safely held in the Recycle Bin where you can **Restore**, permanently delete, or **Empty Bin** anytime.
+- **Recurring Entries**: Save **Weekly** or **Monthly** templates for both **Cashbook** and **Party Ledger** entries with **Log Now**, **Skip**, and active/pause toggles.
+
+### Cashbook, Billing & Inventory
+- **Daily Cashbook**: Separate **Cash In** / **Cash Out** register with category tags, payment methods, notes, and instant daily net balance totals.
+- **GST & Non-GST Billing**: Create **Cash Bills** or **Credit Bills** with **Paid / Partial / Unpaid** status, discounts, optional link-to-ledger for unpaid balances, **HSN/SAC codes** per line item, **Intra-state (CGST + SGST)** vs. **Inter-state (IGST)** toggle, live tax breakdowns, and clean invoice PDFs.
+- **Bluetooth Thermal Receipt Printing**: Connect to paired Bluetooth **ESC/POS** thermal printers (**58mm** or **80mm** paper width setting) and print receipts directly from Billing.
+- **Inventory & Stock Tracking**: Product catalog with **SKU**, unit, purchase & selling prices, decimal/milli-unit quantity precision, low-stock threshold alerts, and full **Stock Movements** history (**Purchase**, **Sale**, **Stock In**, **Stock Out**).
+- **Offline Barcode / SKU Scanner**: Built-in **CameraX + ZXing** scanner working completely offline inside **Inventory** and **Billing** to look up or assign SKUs and scan items directly into invoices.
+
+### Multi-Business & Payments
+- **Multi-Business / Separate Books**: Create, edit, and switch between multiple independent books (separate shops, branches, offices, or personal ledgers), each with its own business name, owner, phone, address, GSTIN, and UPI ID.
+- **UPI QR Payments**: Display your **My Business QR**, generate **Amount-Locked QRs** (with optional customer, note, and UPI Ref/UTR), import an existing QR image (auto-detecting the UPI ID), or launch any installed UPI app directly.
+- **Digital Business Card**: Customize your shop card (name, tagline/category, owner, phone/WhatsApp, address, GSTIN, and optional **Scan & Pay UPI QR**) and share it as an image.
+
+### Reminders, Receipts & Communication
+- **Bulk Overdue Reminders Queue**: Dedicated **Reminders** screen to select overdue parties for bulk **SMS** or **WhatsApp** actions, or use the guided **Walk Queue** dialog to step through overdue parties one by one.
+- **Daily Due-Date Digest Notifications**: Optional daily scheduled notification summarizing overdue and due-today balances, plus a manual **Send Digest Now** trigger.
+- **Auto Receipts & Custom Templates**: Optional automatic **SMS** or **WhatsApp** payment confirmations when recording payments, plus customizable message templates with dynamic placeholders (`{customer}`, `{business}`, `{amount}`, `{upi_line}`). Read the [SMS Charges](#sms-charges) notice before enabling direct SMS.
+
+### Reports, Exports, Backups & Migration
+- **Business Reports & Receivables Aging**: Date-range filtering, collection breakdown by payment method (**Cash**, **UPI**, **Bank Transfer**, etc.), net cash flow totals, and a **Receivables Aging** report (**0–30**, **31–60**, **61–90**, **90+ days**).
+- **Exports & Printing**: Export **PDF statements**, **Full Ledger CSV**, **Report CSV**, and **GST Summary CSV**, or print directly via Android's print framework.
+- **AES-256-GCM Encrypted Backups & Restore**: Create local or exported full-ledger backups (optionally encrypted with a passphrase), verify passphrases & inspect backup details before restoring, and keep full data portability.
+- **Automatic Scheduled Local Backups**: Configure periodic background backups (**Off**, **Daily**, **Weekly**, or **Monthly** via `JobScheduler`) and optionally mirror backups to any folder you pick using Android's Storage Access Framework (SAF).
+- **Import & Migration Wizard**: Migrate old ledger **PDF statements**, **CSV files**, or **JSON backups** with preview inspection, duplicate-handling policies, and import summary reports.
+
+### Security, Privacy & System Integration
+- **App Lock (PIN & Biometric)**: Protect your books with a **4–6 digit PIN** (salted hash) and/or **fingerprint / biometric unlock**, plus a **Lock Now** button.
+- **Auto-Lock Timeout & Recents Privacy**: Choose when the app locks after leaving it (**Immediate**, **1 min**, **5 min**, **15 min**) and toggle **Hide Preview in Recents** (`FLAG_SECURE`) to mask sensitive balances in Android's app switcher.
+- **Native Home Screen Widget**: Pin a live summary widget showing your active book name, **To Receive**, **To Pay**, **Today Cash Net**, and a quick **+ Entry** button.
+- **App Icon Quick Shortcuts**: Long-press the launcher icon to jump straight into **Add Entry**, **New Bill**, or **Cashbook**.
+- **Notification-Only App Updates**: Checks GitHub Releases when online and posts a single alert when a newer version is available — never auto-downloads behind your back.
+
+### Appearance, Accessibility & Localization
+- **Royal Sapphire & Slate Liquid Glass UI**: Adaptive **System / Light / Dark** themes with frosted-glass surfaces optimized for readability in both modes.
+- **Custom Animation Controls**: Toggle **Animations** completely **Off**, choose transition styles (**Fade**, **Slide**, **Glass Morph**), set speed (**Slow**, **Normal**, **Fast**), or enable **Reduce Motion**.
+- **Responsive Layout**: Works smoothly on phones and tablets, with scroll-aware bottom navigation.
+- **Multi-Language Support**: Switch anytime between **English**, **हिन्दी (Hindi)**, and **Hinglish**.
 
 ---
 
