@@ -415,14 +415,23 @@ class LiquidGlassComponentsTest {
         composeTestRule.waitForIdle()
         assertEquals(false, switchChecked)
 
-        // Drag tab bar right -> index 1
-        composeTestRule.onNodeWithTag("drag_tab_bar").performTouchInput { swipeRight() }
-        composeTestRule.waitForIdle()
-        assertEquals(1, selectedTab)
+        // Drag tab bar right -> index 1 (step clock explicitly to avoid Robolectric auto-advance spin on snap->spring switch)
+        composeTestRule.mainClock.autoAdvance = false
+        try {
+            composeTestRule.onNodeWithTag("drag_tab_bar").performTouchInput { swipeRight() }
+            composeTestRule.mainClock.advanceTimeByFrame()
+            composeTestRule.mainClock.advanceTimeBy(600L)
+            composeTestRule.waitForIdle()
+            assertEquals(1, selectedTab)
 
-        // Drag bottom nav right -> "settings"
-        composeTestRule.onNodeWithTag("drag_bottom_nav").performTouchInput { swipeRight() }
-        composeTestRule.waitForIdle()
-        assertEquals("settings", selectedNav)
+            // Drag bottom nav right -> "settings"
+            composeTestRule.onNodeWithTag("drag_bottom_nav").performTouchInput { swipeRight() }
+            composeTestRule.mainClock.advanceTimeByFrame()
+            composeTestRule.mainClock.advanceTimeBy(600L)
+            composeTestRule.waitForIdle()
+            assertEquals("settings", selectedNav)
+        } finally {
+            composeTestRule.mainClock.autoAdvance = true
+        }
     }
 }
