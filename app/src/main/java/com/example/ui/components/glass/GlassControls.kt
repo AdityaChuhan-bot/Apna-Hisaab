@@ -442,7 +442,7 @@ fun GlassSwitch(
                 glyphRadius = (effH * 0.25f).coerceAtLeast(4.5.dp.toPx()),
                 fraction = thumbOffsetFraction,
                 tint = lerpColor(
-                    if (khataColors.isDark) Color(0xFFE4F5EC) else Color(0xFF47574E),
+                    if (khataColors.isDark) Color(0xFFE2E8F0) else Color(0xFF475569),
                     checkedTrackColor,
                     thumbOffsetFraction
                 ),
@@ -770,7 +770,7 @@ fun GlassSlider(
                             } else if (khataColors.isDark) {
                                 Color.White.copy(alpha = 0.28f)
                             } else {
-                                Color(0xFF145A43).copy(alpha = 0.20f)
+                                Color(0xFF1D4ED8).copy(alpha = 0.20f)
                             },
                             radius = dotRadius,
                             center = Offset(dotX, centerY)
@@ -846,9 +846,9 @@ fun GlassFAB(
     val borderBrush = remember(fabRim, khataColors.isDark) {
         Brush.linearGradient(
             colors = listOf(
-                Color(0x80E4F5EC),
+                Color(0x80E2E8F0),
                 fabRim,
-                Color(0x55E8BA60)
+                Color(0x5593C5FD)
             )
         )
     }
@@ -861,8 +861,8 @@ fun GlassFAB(
         shadowElevation = 8.dp,
         shadowColor = khataColors.heroShadow,
         isDark = true,
-        highlightTop = Color(0x30E4F5EC),
-        highlightBottom = Color(0x22E8BA60),
+        highlightTop = Color(0x2EE2E8F0),
+        highlightBottom = Color(0x2260A5FA),
         modifier = modifier
             .pressScale(interactionSource, pressedScale = 0.92f)
             .semantics(mergeDescendants = true) {}

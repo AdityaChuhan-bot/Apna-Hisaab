@@ -10,8 +10,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -68,16 +71,16 @@ fun rememberGlassSurfaceColors(
     val khataColors = LocalKhataColors.current
     val isDark = khataColors.isDark
     val fill = customContainerColor ?: when (tier) {
-        GlassSurfaceTier.SUBTLE -> if (isDark) Color(0x8A17221E) else Color(0x9EFFFFFF)
-        GlassSurfaceTier.FROSTED -> if (isDark) Color(0xAD16211D) else Color(0xC2FFFFFF)
-        GlassSurfaceTier.PROMINENT -> if (isDark) Color(0xCC121C18) else Color(0xDAFFFFFF)
-        GlassSurfaceTier.PILL -> if (isDark) Color(0xA61A2823) else Color(0xB8FFFFFF)
+        GlassSurfaceTier.SUBTLE -> if (isDark) Color(0xD9161F30) else Color(0xE0FFFFFF)
+        GlassSurfaceTier.FROSTED -> if (isDark) Color(0xED151D2C) else Color(0xF0FFFFFF)
+        GlassSurfaceTier.PROMINENT -> if (isDark) Color(0xF5111826) else Color(0xF6FFFFFF)
+        GlassSurfaceTier.PILL -> if (isDark) Color(0xE61A2438) else Color(0xEBFFFFFF)
     }
-    val borderTop = customBorderColor ?: if (isDark) Color(0x52E4F5EC) else Color(0xC4FFFFFF)
+    val borderTop = customBorderColor ?: if (isDark) Color(0x40E2E8F0) else Color(0xE0FFFFFF)
     val borderBottom = customBorderColor?.copy(alpha = 0.55f)
-        ?: if (isDark) Color(0x3058CFA2) else Color(0x2E145A43)
-    val highlightTop = if (isDark) Color(0x22E4F5EC) else Color(0x40FFFFFF)
-    val highlightBottom = if (isDark) Color(0x16E8BA60) else Color(0x1210B981)
+        ?: if (isDark) Color(0x3660A5FA) else Color(0x281D4ED8)
+    val highlightTop = if (isDark) Color(0x16E2E8F0) else Color(0x30FFFFFF)
+    val highlightBottom = if (isDark) Color(0x0E60A5FA) else Color(0x0A1D4ED8)
 
     return remember(fill, borderTop, borderBottom, highlightTop, highlightBottom, khataColors) {
         GlassSurfaceColors(
@@ -108,30 +111,30 @@ fun Modifier.liquidGlassRefraction(
         drawRect(color = tintColor.copy(alpha = if (isDark) 0.08f else 0.05f))
     }
 
-    val safeTop = if (highlightTop.alpha > 0.001f) highlightTop else if (isDark) Color(0x14E4F5EC) else Color(0x26FFFFFF)
-    val safeBottom = if (highlightBottom.alpha > 0.001f) highlightBottom else if (isDark) Color(0x10E8BA60) else Color(0x0E10B981)
+    val safeTop = if (highlightTop.alpha > 0.001f) highlightTop else if (isDark) Color(0x12E2E8F0) else Color(0x26FFFFFF)
+    val safeBottom = if (highlightBottom.alpha > 0.001f) highlightBottom else if (isDark) Color(0x0E60A5FA) else Color(0x0A1D4ED8)
     val endY = (size.height * rimHighlightFraction.coerceIn(0.4f, 1f)).coerceAtLeast(1f)
 
     drawRect(
         brush = Brush.verticalGradient(
             colors = listOf(
-                safeTop.copy(alpha = (safeTop.alpha * 0.72f).coerceIn(0f, 0.28f)),
+                safeTop.copy(alpha = (safeTop.alpha * 0.72f).coerceIn(0f, 0.24f)),
                 Color.Transparent,
-                safeBottom.copy(alpha = (safeBottom.alpha * 0.78f).coerceIn(0f, 0.22f))
+                safeBottom.copy(alpha = (safeBottom.alpha * 0.78f).coerceIn(0f, 0.18f))
             ),
             startY = 0f,
             endY = endY
         )
     )
 
-    // Delicate symmetric left/right prism edge glow (emerald mint / warm gold chromatic hint)
+    // Delicate symmetric left/right prism edge glow (sapphire / soft indigo)
     drawRect(
         brush = Brush.horizontalGradient(
             colors = listOf(
-                Color(0xFF10B981).copy(alpha = if (isDark) 0.10f else 0.06f),
+                Color(0xFF3B82F6).copy(alpha = if (isDark) 0.08f else 0.04f),
                 Color.Transparent,
                 Color.Transparent,
-                Color(0xFFE5B55E).copy(alpha = if (isDark) 0.09f else 0.06f)
+                Color(0xFF6366F1).copy(alpha = if (isDark) 0.07f else 0.04f)
             )
         )
     )
@@ -160,12 +163,12 @@ fun BoundedGlassBackdropBox(
     val effectiveHighlightTop = if (highlightTop.alpha > 0.001f) {
         highlightTop
     } else {
-        if (isDark) Color(0x18E4F5EC) else Color(0x36FFFFFF)
+        if (isDark) Color(0x14E2E8F0) else Color(0x36FFFFFF)
     }
     val effectiveHighlightBottom = if (highlightBottom.alpha > 0.001f) {
         highlightBottom
     } else {
-        if (isDark) Color(0x14E8BA60) else Color(0x1410B981)
+        if (isDark) Color(0x1060A5FA) else Color(0x0D1D4ED8)
     }
 
     Box(
@@ -191,21 +194,24 @@ fun BoundedGlassBackdropBox(
                         colors = listOf(effectiveHighlightTop, Color.Transparent, effectiveHighlightBottom)
                     )
                 )
-                // Subtle symmetric left/right prism edge glow (emerald mint / warm gold)
+                // Subtle symmetric left/right prism edge glow (sapphire / soft indigo)
                 drawRect(
                     brush = Brush.horizontalGradient(
                         colors = listOf(
-                            Color(0xFF10B981).copy(alpha = if (isDark) 0.12f else 0.07f),
+                            Color(0xFF3B82F6).copy(alpha = if (isDark) 0.09f else 0.05f),
                             Color.Transparent,
                             Color.Transparent,
-                            Color(0xFFE5B55E).copy(alpha = if (isDark) 0.10f else 0.06f)
+                            Color(0xFF6366F1).copy(alpha = if (isDark) 0.08f else 0.04f)
                         )
                     )
                 )
             }
-            .then(if (border != null) Modifier.border(border, shape) else Modifier),
-        content = content
-    )
+            .then(if (border != null) Modifier.border(border, shape) else Modifier)
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+            content()
+        }
+    }
 }
 
 /**
@@ -239,8 +245,8 @@ fun GlassCard(
         Brush.linearGradient(
             colors = listOf(
                 glassColors.borderTop,
-                if (isDark) Color(0x2834D399) else Color(0x40E2EFE8),
-                if (isDark) Color(0x26E8BA60) else glassColors.borderBottom
+                if (isDark) Color(0x2860A5FA) else Color(0x40DBEAFE),
+                if (isDark) Color(0x24818CF8) else glassColors.borderBottom
             ),
             start = Offset.Zero,
             end = Offset(720f, 520f)
@@ -279,10 +285,10 @@ fun GlassCard(
             drawRoundRect(
                 brush = Brush.horizontalGradient(
                     colors = listOf(
-                        Color(0xFF10B981).copy(alpha = if (isDark) 0.16f else 0.10f),
+                        Color(0xFF3B82F6).copy(alpha = if (isDark) 0.12f else 0.07f),
                         Color.Transparent,
                         Color.Transparent,
-                        Color(0xFFE5B55E).copy(alpha = if (isDark) 0.14f else 0.09f)
+                        Color(0xFF6366F1).copy(alpha = if (isDark) 0.10f else 0.06f)
                     )
                 ),
                 topLeft = Offset(inset, inset),
@@ -302,6 +308,7 @@ fun GlassCard(
             modifier = elevatedModifier.pressScale(interactionSource, pressedScale = 0.975f),
             shape = shape,
             color = glassColors.fill,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             border = border,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp
@@ -313,6 +320,7 @@ fun GlassCard(
             modifier = elevatedModifier,
             shape = shape,
             color = glassColors.fill,
+            contentColor = MaterialTheme.colorScheme.onSurface,
             border = border,
             tonalElevation = 0.dp,
             shadowElevation = 0.dp

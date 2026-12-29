@@ -508,6 +508,7 @@ private fun KhataProShell(
             Scaffold(
                 modifier = Modifier.fillMaxSize(),
                 containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onBackground,
                 snackbarHost = {
                     SnackbarHost(
                         hostState = snackbarHostState,

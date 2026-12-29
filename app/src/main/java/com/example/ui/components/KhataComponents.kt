@@ -46,6 +46,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
@@ -64,6 +65,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -177,11 +179,11 @@ fun LiquidGlassBackdrop(
         0f
     }
 
-    val topTint = if (isDark) Color(0xFF0F1F19) else Color(0xFFF3F6F0)
-    val bottomTint = if (isDark) Color(0xFF0B1410) else Color(0xFFEDF5F0)
-    val primaryOrb = if (isDark) Color(0x3810B981) else Color(0x2810B981)
-    val accentOrb = if (isDark) Color(0x2CE8BA60) else Color(0x22E5A94C)
-    val violetOrb = if (isDark) Color(0x2434D399) else Color(0x1E6EE7B7)
+    val topTint = if (isDark) Color(0xFF0E1420) else Color(0xFFF3F6FA)
+    val bottomTint = if (isDark) Color(0xFF080C14) else Color(0xFFEDF2F8)
+    val primaryOrb = if (isDark) Color(0x203B82F6) else Color(0x163B82F6)
+    val accentOrb = if (isDark) Color(0x166366F1) else Color(0x126366F1)
+    val violetOrb = if (isDark) Color(0x14475569) else Color(0x1094A3B8)
 
     Box(
         modifier = modifier
@@ -222,9 +224,12 @@ fun LiquidGlassBackdrop(
                     radius = r3,
                     center = c3
                 )
-            },
-        content = content
-    )
+            }
+    ) {
+        CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) {
+            content()
+        }
+    }
 }
 
 /**
@@ -508,10 +513,10 @@ fun HeroGlassCard(
     val heroBorderBrush = remember(khataColors.heroBorder) {
         Brush.linearGradient(
             colors = listOf(
-                Color(0x66E4F5EC),
-                Color(0x3634D399),
+                Color(0x55E2E8F0),
+                Color(0x3660A5FA),
                 khataColors.heroBorder,
-                Color(0x4CE8BA60)
+                Color(0x40818CF8)
             ),
             start = Offset.Zero,
             end = Offset(920f, 620f)
@@ -584,10 +589,10 @@ fun HeroGlassCard(
                     drawRoundRect(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
-                                Color(0x3034D399),
+                                Color(0x2E60A5FA),
                                 Color.Transparent,
                                 Color.Transparent,
-                                Color(0x28E8BA60)
+                                Color(0x26818CF8)
                             )
                         ),
                         topLeft = Offset(inset, inset),
@@ -596,9 +601,12 @@ fun HeroGlassCard(
                         style = Stroke(width = 0.9.dp.toPx())
                     )
                 }
-                .padding(KhataTokens.HeroPadding),
-            content = content
-        )
+                .padding(KhataTokens.HeroPadding)
+        ) {
+            CompositionLocalProvider(LocalContentColor provides khataColors.onHero) {
+                content()
+            }
+        }
     }
 }
 
@@ -755,6 +763,7 @@ fun KhataStickyDateHeader(
     Surface(
         modifier = modifier.fillMaxWidth(),
         color = khataColors.effectiveGlassBarSurface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
         shape = RoundedCornerShape(KhataTokens.ControlRadius)
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {

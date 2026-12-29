@@ -128,6 +128,7 @@ fun ImportWizardScreen(
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         containerColor = androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             KhataTopAppBar(
                 title = "Import OKCredit & Ledger Data",

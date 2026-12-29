@@ -144,16 +144,16 @@ fun GlassBottomNavigation(
     val borderBrush = remember(khataColors.isDark) {
         Brush.linearGradient(
             if (khataColors.isDark) {
-                listOf(Color(0x52E4F5EC), Color(0x3234D399), Color(0x2EE8BA60))
+                listOf(Color(0x4CE2E8F0), Color(0x3060A5FA), Color(0x28818CF8))
             } else {
-                listOf(Color(0xD4FFFFFF), Color(0x3E10B981), Color(0x2A145A43))
+                listOf(Color(0xD8FFFFFF), Color(0x333B82F6), Color(0x221D4ED8))
             },
             start = Offset.Zero,
             end = Offset(900f, 180f)
         )
     }
     val border = remember(borderBrush) { BorderStroke(1.dp, borderBrush) }
-    val dockFill = if (khataColors.isDark) Color(0xC4121D19) else Color(0xCEFFFFFF)
+    val dockFill = if (khataColors.isDark) Color(0xF2121926) else Color(0xF5FFFFFF)
     val indicatorTint = if (khataColors.isDark) {
         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.56f)
     } else {
@@ -549,19 +549,19 @@ fun GlassToolbar(
     val haptic = LocalHapticFeedback.current
     val khataColors = LocalKhataColors.current
 
-    val toolbarFill = if (khataColors.isDark) Color(0xCC121D19) else Color(0xD6FFFFFF)
+    val toolbarFill = if (khataColors.isDark) Color(0xF2121926) else Color(0xF5FFFFFF)
     val prismHairline = Brush.horizontalGradient(
         colorStops = if (khataColors.isDark) {
             arrayOf(
-                0f to Color(0x4734D399),
+                0f to Color(0x4460A5FA),
                 0.5f to khataColors.glassBorderBottom,
-                1f to Color(0x47E8BA60)
+                1f to Color(0x40818CF8)
             )
         } else {
             arrayOf(
-                0f to Color(0x3D10B981),
+                0f to Color(0x331D4ED8),
                 0.5f to khataColors.glassBorderBottom,
-                1f to Color(0x3DD99B26)
+                1f to Color(0x2E6366F1)
             )
         }
     )

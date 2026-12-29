@@ -122,7 +122,7 @@ private fun DrawScope.drawHomeGraphic(
     // Soft ambient glow halo behind house when active
     if (p > 0.05f) {
         drawCircle(
-            color = Color(0xFF10B981).copy(alpha = 0.16f * p),
+            color = Color(0xFF3B82F6).copy(alpha = 0.16f * p),
             radius = w * (0.38f + 0.06f * p),
             center = Offset(w * 0.50f, h * 0.54f)
         )
@@ -137,14 +137,14 @@ private fun DrawScope.drawHomeGraphic(
     housePath.lineTo(w * 0.18f, h * 0.84f)
     housePath.close()
 
-    val bodyColor = blendColors(tint.copy(alpha = 0.16f), Color(0xFF145A43), p)
-    val wallStroke = blendColors(tint, Color(0xFF0E3F2F), p)
+    val bodyColor = blendColors(tint.copy(alpha = 0.16f), Color(0xFF1D4ED8), p)
+    val wallStroke = blendColors(tint, Color(0xFF1E3A8A), p)
     drawPath(housePath, color = bodyColor)
     if (p > 0.05f) {
         drawPath(
             housePath,
             brush = Brush.verticalGradient(
-                listOf(Color(0xFF10B981).copy(alpha = p), Color(0xFF047857).copy(alpha = p))
+                listOf(Color(0xFF3B82F6).copy(alpha = p), Color(0xFF1E40AF).copy(alpha = p))
             )
         )
     }
@@ -229,7 +229,7 @@ private fun DrawScope.drawCustomersGraphic(
 
     if (p > 0.05f) {
         drawCircle(
-            color = Color(0xFF10B981).copy(alpha = 0.15f * p),
+            color = Color(0xFF3B82F6).copy(alpha = 0.15f * p),
             radius = w * 0.42f,
             center = Offset(w * 0.52f, h * 0.52f)
         )
@@ -237,8 +237,8 @@ private fun DrawScope.drawCustomersGraphic(
 
     // Companion person (back-right, emerald teal)
     val secCenter = Offset(w * 0.67f + spread, h * 0.34f - p * h * 0.02f)
-    val secColor = blendColors(tint.copy(alpha = 0.55f), Color(0xFF10B981), p)
-    val secBodyColor = blendColors(tint.copy(alpha = 0.22f), Color(0xFF059669), p)
+    val secColor = blendColors(tint.copy(alpha = 0.55f), Color(0xFF3B82F6), p)
+    val secBodyColor = blendColors(tint.copy(alpha = 0.22f), Color(0xFF2563EB), p)
     drawCircle(
         color = secColor,
         radius = w * 0.12f,
@@ -262,10 +262,10 @@ private fun DrawScope.drawCustomersGraphic(
     // Primary person (front-left, deep emerald forest)
     val primLift = p * h * 0.03f
     val primCenter = Offset(w * 0.36f - spread * 0.3f, h * 0.31f - primLift)
-    val primFill = blendColors(tint.copy(alpha = 0.24f), Color(0xFF145A43), p)
-    val primStroke = blendColors(tint, Color(0xFF0E3F2F), p)
+    val primFill = blendColors(tint.copy(alpha = 0.24f), Color(0xFF1D4ED8), p)
+    val primStroke = blendColors(tint, Color(0xFF1E3A8A), p)
     drawCircle(
-        color = if (p > 0.25f) Color(0xFF10B981) else tint.copy(alpha = 0.18f),
+        color = if (p > 0.25f) Color(0xFF3B82F6) else tint.copy(alpha = 0.18f),
         radius = w * (0.145f + 0.01f * p),
         center = primCenter
     )
@@ -345,8 +345,8 @@ private fun DrawScope.drawSuppliersTruckGraphic(
     translate(left = driveOffset, top = 0f) {
         // Cargo container box (emerald/teal wholesale supply crate)
         val boxTop = h * 0.25f + cargoBounce
-        val boxColor = blendColors(tint.copy(alpha = 0.18f), Color(0xFF059669), p)
-        val boxStroke = blendColors(tint, Color(0xFF065F46), p)
+        val boxColor = blendColors(tint.copy(alpha = 0.18f), Color(0xFF2563EB), p)
+        val boxStroke = blendColors(tint, Color(0xFF1E3A8A), p)
         drawRoundRect(
             color = boxColor,
             topLeft = Offset(w * 0.12f, boxTop),
@@ -356,7 +356,7 @@ private fun DrawScope.drawSuppliersTruckGraphic(
         if (p > 0.05f) {
             drawRoundRect(
                 brush = Brush.verticalGradient(
-                    listOf(Color(0xFF10B981).copy(alpha = p), Color(0xFF047857).copy(alpha = p))
+                    listOf(Color(0xFF3B82F6).copy(alpha = p), Color(0xFF1E40AF).copy(alpha = p))
                 ),
                 topLeft = Offset(w * 0.12f, boxTop),
                 size = Size(w * 0.48f, h * 0.42f),
@@ -424,8 +424,8 @@ private fun DrawScope.drawSuppliersTruckGraphic(
         val wheelR = w * 0.105f
         val rearWheel = Offset(w * 0.28f, wheelY)
         val frontWheel = Offset(w * 0.74f, wheelY)
-        val tireColor = blendColors(tint, Color(0xFF1C2622), p)
-        val rimColor = blendColors(Color.White.copy(alpha = 0.75f), Color(0xFFE5EAE1), p)
+        val tireColor = blendColors(tint, Color(0xFF1E293B), p)
+        val rimColor = blendColors(Color.White.copy(alpha = 0.75f), Color(0xFFE2E8F0), p)
 
         listOf(rearWheel, frontWheel).forEach { center ->
             drawCircle(color = Color.White.copy(alpha = 0.92f), radius = wheelR * 1.15f, center = center)
@@ -488,7 +488,7 @@ private fun DrawScope.drawLedgerGraphic(
     pagePath.close()
 
     val pageFill = blendColors(tint.copy(alpha = 0.14f), Color(0xFFFFFFFF), p)
-    val pageStroke = blendColors(tint, Color(0xFF0E3F2F), p)
+    val pageStroke = blendColors(tint, Color(0xFF1E3A8A), p)
     drawPath(pagePath, color = pageFill)
     drawPath(
         pagePath,
@@ -502,7 +502,7 @@ private fun DrawScope.drawLedgerGraphic(
     val l2 = w * (0.45f + 0.18f * p)
     val l3 = w * (0.39f + 0.14f * p)
     drawLine(
-        color = blendColors(tint, Color(0xFF10B981), p),
+        color = blendColors(tint, Color(0xFF3B82F6), p),
         start = Offset(w * 0.31f, h * 0.32f),
         end = Offset(l1, h * 0.32f),
         strokeWidth = w * 0.068f,
@@ -528,7 +528,7 @@ private fun DrawScope.drawLedgerGraphic(
         val badgeScale = ((p - 0.2f) / 0.8f).coerceIn(0f, 1f)
         val badgeCenter = Offset(w * 0.78f, h * 0.23f)
         drawCircle(
-            color = Color(0xFF10B981),
+            color = Color(0xFF3B82F6),
             radius = w * 0.14f * badgeScale,
             center = badgeCenter
         )
@@ -559,14 +559,14 @@ private fun DrawScope.drawMoreBentoGraphic(
     val rot = p * 90f + sin(pulse * PI).toFloat() * 14f
 
     val tileColors = arrayOf(
-        blendColors(tint.copy(alpha = 0.24f), Color(0xFF145A43), p),
-        blendColors(tint.copy(alpha = 0.18f), Color(0xFF10B981), p),
+        blendColors(tint.copy(alpha = 0.24f), Color(0xFF1D4ED8), p),
+        blendColors(tint.copy(alpha = 0.18f), Color(0xFF3B82F6), p),
         blendColors(tint.copy(alpha = 0.18f), Color(0xFFF59E0B), p),
         blendColors(tint.copy(alpha = 0.24f), Color(0xFFEA580C), p)
     )
     val borderColors = arrayOf(
-        blendColors(tint, Color(0xFF0E3F2F), p),
-        blendColors(tint, Color(0xFF047857), p),
+        blendColors(tint, Color(0xFF1E3A8A), p),
+        blendColors(tint, Color(0xFF1E40AF), p),
         blendColors(tint, Color(0xFFB45309), p),
         blendColors(tint, Color(0xFF9A3412), p)
     )
@@ -669,7 +669,7 @@ internal fun DrawScope.drawAnimatedSliderGrip(
     val spread = (3.4.dp.toPx() + 4.4.dp.toPx() * c)
     val barHalfH = halfHeight * (0.35f - 0.04f * c)
     val strokeW = (1.65.dp.toPx() + 0.4.dp.toPx() * c)
-    val baseColor = if (isDark) Color(0xFFE4F5EC) else accentColor
+    val baseColor = if (isDark) Color(0xFFE2E8F0) else accentColor
     val alpha = 0.50f + 0.46f * c
 
     if (c > 0.06f) {

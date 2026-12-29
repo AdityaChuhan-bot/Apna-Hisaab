@@ -126,11 +126,11 @@ internal object GlassLensOptics {
             val insetPx = 1.dp.toPx()
             val dispersionBrush = Brush.horizontalGradient(
                 colors = listOf(
-                    Color(0xFF10B981).copy(alpha = (if (isDark) 0.56f else 0.44f) * prismStrength),
-                    Color(0xFF6EE7B7).copy(alpha = (if (isDark) 0.18f else 0.12f) * prismStrength),
+                    Color(0xFF3B82F6).copy(alpha = (if (isDark) 0.52f else 0.40f) * prismStrength),
+                    Color(0xFF93C5FD).copy(alpha = (if (isDark) 0.16f else 0.10f) * prismStrength),
                     Color.Transparent,
-                    Color(0xFFFDE68A).copy(alpha = (if (isDark) 0.18f else 0.12f) * prismStrength),
-                    Color(0xFFE5B55E).copy(alpha = (if (isDark) 0.52f else 0.38f) * prismStrength)
+                    Color(0xFFC7D2FE).copy(alpha = (if (isDark) 0.16f else 0.10f) * prismStrength),
+                    Color(0xFF6366F1).copy(alpha = (if (isDark) 0.46f else 0.34f) * prismStrength)
                 ),
                 startX = topLeft.x,
                 endX = topLeft.x + lensSize.width
@@ -155,15 +155,15 @@ internal object GlassLensOptics {
         val innerBevelBrush = Brush.verticalGradient(
             colors = if (isDark) {
                 listOf(
-                    Color(0xFFE4F5EC).copy(alpha = lerp(0.16f, 0.36f, c)),
-                    Color(0xFF9EB0A6).copy(alpha = lerp(0.05f, 0.10f, c)),
-                    Color(0xFFFDE68A).copy(alpha = lerp(0.12f, 0.28f, c))
+                    Color(0xFFE2E8F0).copy(alpha = lerp(0.16f, 0.34f, c)),
+                    Color(0xFF94A3B8).copy(alpha = lerp(0.05f, 0.10f, c)),
+                    Color(0xFF93C5FD).copy(alpha = lerp(0.12f, 0.26f, c))
                 )
             } else {
                 listOf(
                     Color.White.copy(alpha = lerp(0.65f, 0.85f, c)),
-                    Color(0xFF64756B).copy(alpha = lerp(0.05f, 0.10f, c)),
-                    Color(0xFF10B981).copy(alpha = lerp(0.10f, 0.24f, c))
+                    Color(0xFF64748B).copy(alpha = lerp(0.05f, 0.10f, c)),
+                    Color(0xFF3B82F6).copy(alpha = lerp(0.10f, 0.22f, c))
                 )
             },
             startY = topLeft.y,
@@ -185,9 +185,9 @@ internal object GlassLensOptics {
 
         // Outer crisp glass perimeter outline
         val borderColor = if (isDark) {
-            Color(0xFFE4F5EC).copy(alpha = lerp(0.30f, 0.50f, c))
+            Color(0xFFE2E8F0).copy(alpha = lerp(0.28f, 0.46f, c))
         } else {
-            Color(0xFF145A43).copy(alpha = lerp(0.15f, 0.26f, c))
+            Color(0xFF1D4ED8).copy(alpha = lerp(0.14f, 0.24f, c))
         }
         drawRoundRect(
             color = borderColor,
@@ -212,15 +212,15 @@ internal object GlassLensOptics {
         val bodyBrush = Brush.verticalGradient(
             colors = if (isDark) {
                 listOf(
-                    Color(0xFF284237).copy(alpha = fillAlpha),
-                    Color(0xFF182922).copy(alpha = (fillAlpha * 0.86f).coerceIn(0f, 1f)),
-                    Color(0xFF21382E).copy(alpha = fillAlpha)
+                    Color(0xFF22314B).copy(alpha = fillAlpha),
+                    Color(0xFF162033).copy(alpha = (fillAlpha * 0.86f).coerceIn(0f, 1f)),
+                    Color(0xFF1E2B42).copy(alpha = fillAlpha)
                 )
             } else {
                 listOf(
                     Color(0xFFFFFFFF).copy(alpha = fillAlpha),
-                    Color(0xFFF0F6F2).copy(alpha = (fillAlpha * 0.82f).coerceIn(0f, 1f)),
-                    Color(0xFFF8FBF7).copy(alpha = fillAlpha)
+                    Color(0xFFF1F5F9).copy(alpha = (fillAlpha * 0.82f).coerceIn(0f, 1f)),
+                    Color(0xFFF8FAFC).copy(alpha = fillAlpha)
                 )
             },
             startY = topLeft.y,
