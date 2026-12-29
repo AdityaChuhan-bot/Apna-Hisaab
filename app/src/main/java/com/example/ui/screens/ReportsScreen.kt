@@ -47,6 +47,7 @@ import com.example.data.local.dao.TransactionWithParty
 import com.example.data.local.entity.PartyType
 import com.example.data.local.entity.PaymentMethod
 import com.example.data.local.entity.TransactionType
+import com.example.data.repository.ReceivablesAgingSummary
 import com.example.ui.components.AnimatedRupeeText
 import com.example.ui.components.DatePickerField
 import com.example.ui.components.EmptyStateView
@@ -171,6 +172,8 @@ fun ReportsScreen(
     val periodLabel = if (period == ReportPeriod.CUSTOM) {
         "${DateUtils.formatShortDate(rangeFrom)} – ${DateUtils.formatShortDate(rangeTo)}"
     } else period.label
+
+    val aging = remember(activeParties) { ReceivablesAgingSummary.compute(activeParties) }
 
     Scaffold(
         modifier = modifier,
@@ -406,6 +409,82 @@ fun ReportsScreen(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text("Print")
+                }
+            }
+        }
+
+        item {
+            GlassButton(
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    viewModel.exportGstSummaryCsv(
+                        fromMillis = if (period == ReportPeriod.ALL_TIME) null else rangeFrom,
+                        toMillis = if (period == ReportPeriod.ALL_TIME) null else rangeTo
+                    ) { csv ->
+                        CommunicationUtils.shareFile(context, csv, "text/csv", "Share GST Summary CSV")
+                    }
+                },
+                variant = GlassButtonVariant.TINTED,
+                leadingIcon = Icons.Outlined.TableChart,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("export_gst_csv_button")
+            ) {
+                Text("Export GST Summary CSV ($periodLabel)")
+            }
+        }
+
+        if (aging.totalReceivablePaise > 0L) {
+            item {
+                GlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("receivables_aging_card")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Receivables Aging",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = MoneyUtils.formatRupees(aging.totalReceivablePaise),
+                            style = KhataNumericTypography.badgeAmount,
+                            color = khataColors.receivable
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    val buckets = listOf(
+                        Triple("0–30 days", aging.bucket0To30Paise, aging.count0To30) to khataColors.receivable,
+                        Triple("31–60 days", aging.bucket31To60Paise, aging.count31To60) to MaterialTheme.colorScheme.primary,
+                        Triple("61–90 days", aging.bucket61To90Paise, aging.count61To90) to khataColors.warning,
+                        Triple("90+ days", aging.bucket90PlusPaise, aging.count90Plus) to khataColors.payable
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        buckets.forEach { (data, color) ->
+                            val (label, amount, count) = data
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "$label ($count)",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = MoneyUtils.formatRupees(amount),
+                                    style = KhataNumericTypography.badgeAmount,
+                                    color = color
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }

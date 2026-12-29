@@ -1,9 +1,12 @@
 package com.example.ui.screens
 
+import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +37,7 @@ import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TableView
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -93,12 +97,15 @@ fun AdvancedSettingsScreen(
     settings: AppSettings,
     localBackups: List<LocalBackupSnapshot>,
     onSetAutoBackupEnabled: (Boolean) -> Unit,
+    onSetBackupScheduleIntervalDays: (Int) -> Unit = {},
+    onSetAutoBackupFolderUri: (String) -> Unit = {},
     onUpdateTemplates: (String, String) -> Unit,
     onCreateLocalBackup: (String?, (File) -> Unit) -> Unit,
     onExportBackupToUri: (Uri, String?) -> Unit,
     onVerifyBackupText: (String, String?) -> BackupVerificationResult,
     onRestoreBackupPayload: (String, String?, (RestoreResult) -> Unit) -> Unit,
     onExportCsv: ((File) -> Unit) -> Unit,
+    onExportGstCsv: ((File) -> Unit) -> Unit = {},
     onOpenImportWizard: () -> Unit,
     onOpenBilling: () -> Unit,
     onOpenInventory: () -> Unit,
@@ -149,6 +156,20 @@ fun AdvancedSettingsScreen(
                     pendingRestoreVerification = onVerifyBackupText(text, null)
                 }
             }
+        }
+    }
+
+    val backupFolderLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
+            onSetAutoBackupFolderUri(uri.toString())
         }
     }
 
@@ -377,6 +398,67 @@ fun AdvancedSettingsScreen(
                             )
                         }
 
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "Backup Schedule",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            listOf(
+                                0 to "Off",
+                                1 to "Daily",
+                                7 to "Weekly",
+                                30 to "Monthly"
+                            ).forEach { (days, label) ->
+                                FilterChip(
+                                    selected = settings.backupScheduleIntervalDays == days,
+                                    onClick = { onSetBackupScheduleIntervalDays(days) },
+                                    label = { Text(label) },
+                                    modifier = Modifier.testTag("backup_interval_$days")
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("External Backup Folder (SAF)", style = MaterialTheme.typography.labelLarge)
+                                Text(
+                                    text = if (settings.autoBackupFolderUri.isBlank()) {
+                                        "Optional: mirror scheduled backups to a folder on your phone"
+                                    } else {
+                                        "Mirroring enabled (${settings.autoBackupFolderUri.takeLast(32)})"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Row {
+                                if (settings.autoBackupFolderUri.isNotBlank()) {
+                                    TextButton(onClick = { onSetAutoBackupFolderUri("") }) {
+                                        Text("Clear")
+                                    }
+                                }
+                                TextButton(
+                                    onClick = { backupFolderLauncher.launch(null) },
+                                    modifier = Modifier.testTag("pick_backup_folder_button")
+                                ) {
+                                    Text(if (settings.autoBackupFolderUri.isBlank()) "Choose" else "Change")
+                                }
+                            }
+                        }
+
                         Spacer(Modifier.height(12.dp))
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         Spacer(Modifier.height(12.dp))
@@ -427,6 +509,23 @@ fun AdvancedSettingsScreen(
                                 .testTag("settings_export_csv_button")
                         ) {
                             Text("Export Full Ledger as CSV")
+                        }
+
+                        Spacer(Modifier.height(KhataTokens.SpaceSm))
+                        GlassButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onExportGstCsv { file ->
+                                    CommunicationUtils.shareFile(context, file, "text/csv", "Export GST Summary CSV")
+                                }
+                            },
+                            variant = GlassButtonVariant.OUTLINE,
+                            leadingIcon = Icons.Outlined.TableView,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("settings_export_gst_csv_button")
+                        ) {
+                            Text("Export GST Summary CSV")
                         }
 
                         Spacer(Modifier.height(12.dp))

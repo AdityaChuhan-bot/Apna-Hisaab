@@ -1,8 +1,11 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +73,9 @@ import com.example.ui.components.KhataPullToRefreshBox
 import com.example.ui.components.KhataTopAppBar
 import com.example.ui.components.PartyAvatar
 import com.example.ui.components.StatusPill
+import com.example.ui.components.glass.GlassButton
+import com.example.ui.components.glass.GlassButtonVariant
+import com.example.ui.components.glass.GlassSwitch
 import com.example.ui.components.glass.GlassTabBar
 import com.example.ui.components.glass.GlassTabItem
 import com.example.ui.components.showErrorWithRetry
@@ -94,6 +100,8 @@ fun RemindersScreen(
     logs: List<CommunicationLogEntity>,
     settings: AppSettings,
     onRecordCommunication: (CommunicationLogEntity) -> Unit,
+    onSetDueDateNotificationsEnabled: (Boolean) -> Unit = {},
+    onSendDigestNow: () -> Unit = {},
     onBack: () -> Unit,
     onEmitMessage: (String) -> Unit = {}
 ) {
@@ -129,6 +137,31 @@ fun RemindersScreen(
         val action = pendingSmsAction
         pendingSmsAction = null
         action?.invoke(granted)
+    }
+
+    var pendingDigestAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val action = pendingDigestAction
+        pendingDigestAction = null
+        if (granted) {
+            action?.invoke()
+        } else {
+            onEmitMessage("Allow notifications to receive daily due-date digests")
+        }
+    }
+
+    fun runWithNotificationPermission(action: () -> Unit) {
+        val granted = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            action()
+        } else {
+            pendingDigestAction = action
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     fun sendSmsWithPermission(party: PartyWithSummary, message: String, messageType: String) {
@@ -245,6 +278,73 @@ fun RemindersScreen(
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                }
+                            }
+                        }
+
+                        item {
+                            GlassCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .staggeredReveal(0)
+                                    .testTag("due_digest_card")
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            "Daily Due-Date Digest",
+                                            style = MaterialTheme.typography.titleSmall
+                                        )
+                                        Text(
+                                            "Offline summary alert for overdue & due-today accounts",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Spacer(Modifier.width(8.dp))
+                                    GlassSwitch(
+                                        checked = settings.dueDateNotificationsEnabled,
+                                        onCheckedChange = { enabled ->
+                                            if (enabled) {
+                                                runWithNotificationPermission {
+                                                    onSetDueDateNotificationsEnabled(true)
+                                                }
+                                            } else {
+                                                onSetDueDateNotificationsEnabled(false)
+                                            }
+                                        },
+                                        modifier = Modifier.testTag("due_digest_switch")
+                                    )
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    GlassButton(
+                                        onClick = {
+                                            runWithNotificationPermission { onSendDigestNow() }
+                                        },
+                                        variant = GlassButtonVariant.TINTED,
+                                        leadingIcon = Icons.Outlined.NotificationsActive,
+                                        modifier = Modifier.testTag("send_digest_now_button")
+                                    ) {
+                                        Text("Send Digest Now")
+                                    }
+                                    if (dueParties.isNotEmpty()) {
+                                        GlassButton(
+                                            onClick = {
+                                                bulkQueue = dueParties
+                                                bulkQueueIndex = 0
+                                                bulkChannel = BulkChannel.WHATSAPP
+                                            },
+                                            variant = GlassButtonVariant.OUTLINE,
+                                            modifier = Modifier.testTag("start_all_queue_button")
+                                        ) {
+                                            Text("Walk Queue (${dueParties.size})")
+                                        }
+                                    }
                                 }
                             }
                         }

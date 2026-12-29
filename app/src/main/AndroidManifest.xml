@@ -21,6 +21,21 @@
         android:required="false" />
     <uses-permission android:name="android.permission.SEND_SMS" />
 
+    <!-- Optional barcode / SKU scanner (CameraX + ZXing offline) -->
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <!-- Optional Bluetooth thermal receipt printer (58mm/80mm ESC/POS) -->
+    <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="false" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
     <!-- Package visibility queries for UPI, SMS, and WhatsApp intents (Android 11+) -->
     <queries>
         <intent>
@@ -64,7 +79,33 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+
+        <service
+            android:name=".data.jobs.DueDateDigestJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <service
+            android:name=".data.jobs.ScheduledBackupJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <receiver
+            android:name=".widget.KhataSummaryWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_khata_summary_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.aistudio.khatapro.ACTION_REFRESH_WIDGET" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/khata_summary_widget_info" />
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"

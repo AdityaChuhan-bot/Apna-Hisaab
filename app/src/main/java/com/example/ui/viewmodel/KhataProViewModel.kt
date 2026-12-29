@@ -15,7 +15,10 @@ import com.example.data.local.AppSettings
 import com.example.data.local.ThemeMode
 import com.example.data.local.dao.PartyWithSummary
 import com.example.data.local.dao.TransactionWithParty
+import com.example.data.jobs.DueDateNotificationHelper
+import com.example.data.jobs.JobSchedulerHelper
 import com.example.data.local.entity.AuditLogEntity
+import com.example.data.local.entity.BusinessEntity
 import com.example.data.local.entity.CashbookEntryEntity
 import com.example.data.local.entity.CommunicationLogEntity
 import com.example.data.local.entity.InvoiceEntity
@@ -23,10 +26,12 @@ import com.example.data.local.entity.InvoiceItemEntity
 import com.example.data.local.entity.PartyEntity
 import com.example.data.local.entity.PaymentMethod
 import com.example.data.local.entity.ProductEntity
+import com.example.data.local.entity.RecurringEntryEntity
 import com.example.data.local.entity.StockMovementEntity
 import com.example.data.local.entity.StockMovementType
 import com.example.data.local.entity.TransactionEntity
 import com.example.data.local.entity.TransactionType
+import com.example.widget.KhataSummaryWidgetProvider
 import com.example.data.repository.DashboardSummary
 import com.example.data.repository.InvoiceWithItems
 import com.example.data.repository.LedgerEntryWithRunningBalance
@@ -121,6 +126,18 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val cashbookEntries: StateFlow<List<CashbookEntryEntity>> = repository.observeCashbookEntries()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val deletedTransactions: StateFlow<List<TransactionWithParty>> = repository.observeDeletedTransactions()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val deletedCashbookEntries: StateFlow<List<CashbookEntryEntity>> = repository.observeDeletedCashbookEntries()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val businesses: StateFlow<List<BusinessEntity>> = repository.observeBusinesses()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val recurringEntries: StateFlow<List<RecurringEntryEntity>> = repository.observeRecurringEntries()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _uiMessage = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -854,4 +871,232 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
 
     fun createUnknownSourcesSettingsIntent(): android.content.Intent =
         updateManager.createUnknownSourcesSettingsIntent()
+
+    // -------------------------------------------------------------------------
+    // RECYCLE BIN, BUSINESSES, RECURRING, CREDIT LIMITS & NEW SETTINGS
+    // -------------------------------------------------------------------------
+
+    fun refreshHomeWidget() {
+        KhataSummaryWidgetProvider.requestRefresh(app)
+    }
+
+    fun restoreDeletedTransaction(transactionId: Long) {
+        viewModelScope.launch {
+            runCatching { repository.undoDeleteTransaction(transactionId) }
+                .onSuccess {
+                    refreshHomeWidget()
+                    emitMessage("Entry restored")
+                }
+                .onFailure { emitMessage(it.message ?: "Restore failed") }
+        }
+    }
+
+    fun permanentlyDeleteTransaction(transactionId: Long) {
+        viewModelScope.launch {
+            runCatching { repository.permanentlyDeleteTransaction(transactionId) }
+                .onSuccess { emitMessage("Entry deleted permanently") }
+                .onFailure { emitMessage(it.message ?: "Delete failed") }
+        }
+    }
+
+    fun restoreDeletedCashbookEntry(entryId: Long) {
+        viewModelScope.launch {
+            runCatching { repository.restoreCashbookEntry(entryId) }
+                .onSuccess {
+                    refreshHomeWidget()
+                    emitMessage("Cashbook entry restored")
+                }
+                .onFailure { emitMessage(it.message ?: "Restore failed") }
+        }
+    }
+
+    fun permanentlyDeleteCashbookEntry(entryId: Long) {
+        viewModelScope.launch {
+            runCatching { repository.permanentlyDeleteCashbookEntry(entryId) }
+                .onSuccess { emitMessage("Cashbook entry deleted permanently") }
+                .onFailure { emitMessage(it.message ?: "Delete failed") }
+        }
+    }
+
+    fun emptyRecycleBin() {
+        viewModelScope.launch {
+            runCatching { repository.emptyTrash() }
+                .onSuccess { emitMessage("Recycle Bin emptied") }
+                .onFailure { emitMessage(it.message ?: "Failed to empty Recycle Bin") }
+        }
+    }
+
+    fun saveBusiness(business: BusinessEntity, switchToNew: Boolean = false) {
+        viewModelScope.launch {
+            runCatching { repository.saveBusiness(business) }
+                .onSuccess { id ->
+                    if (switchToNew) {
+                        settingsStore.setActiveBusinessId(id)
+                        settingsStore.updateBusinessProfile(
+                            business.name,
+                            business.ownerName,
+                            business.phone,
+                            business.address,
+                            business.gstin,
+                            business.upiId
+                        )
+                    }
+                    refreshHomeWidget()
+                    emitMessage("Book '${business.name}' saved")
+                }
+                .onFailure { emitMessage(it.message ?: "Failed to save business book") }
+        }
+    }
+
+    fun selectActiveBusiness(business: BusinessEntity) {
+        viewModelScope.launch {
+            runCatching {
+                settingsStore.setActiveBusinessId(business.id)
+                settingsStore.updateBusinessProfile(
+                    business.name,
+                    business.ownerName,
+                    business.phone,
+                    business.address,
+                    business.gstin,
+                    business.upiId
+                )
+            }.onSuccess {
+                refreshHomeWidget()
+                emitMessage("Switched to ${business.name}")
+            }
+        }
+    }
+
+    fun deleteBusiness(businessId: Long) {
+        viewModelScope.launch {
+            runCatching { repository.deleteBusiness(businessId) }
+                .onSuccess {
+                    if (settings.value.activeBusinessId == businessId) {
+                        settingsStore.setActiveBusinessId(1L)
+                    }
+                    emitMessage("Business book removed")
+                }
+                .onFailure { emitMessage(it.message ?: "Cannot delete book") }
+        }
+    }
+
+    fun updatePartyCreditLimit(partyId: Long, creditLimitPaise: Long) {
+        viewModelScope.launch {
+            runCatching { repository.updatePartyCreditLimit(partyId, creditLimitPaise) }
+                .onSuccess { emitMessage("Credit limit updated") }
+                .onFailure { emitMessage(it.message ?: "Failed to update credit limit") }
+        }
+    }
+
+    fun saveRecurringEntry(entry: RecurringEntryEntity) {
+        viewModelScope.launch {
+            runCatching { repository.saveRecurringEntry(entry) }
+                .onSuccess { emitMessage("Recurring entry saved") }
+                .onFailure { emitMessage(it.message ?: "Failed to save recurring entry") }
+        }
+    }
+
+    fun toggleRecurringEntryActive(id: Long, active: Boolean) {
+        viewModelScope.launch {
+            runCatching { repository.toggleRecurringEntryActive(id, active) }
+        }
+    }
+
+    fun logRecurringEntryNow(id: Long) {
+        viewModelScope.launch {
+            runCatching { repository.logRecurringEntryNow(id) }
+                .onSuccess { logged ->
+                    if (logged) {
+                        refreshHomeWidget()
+                        emitMessage("Recurring entry logged")
+                    }
+                }
+                .onFailure { emitMessage(it.message ?: "Failed to log entry") }
+        }
+    }
+
+    fun skipRecurringEntry(id: Long) {
+        viewModelScope.launch {
+            runCatching { repository.skipRecurringEntry(id) }
+                .onSuccess { emitMessage("Skipped to next due date") }
+        }
+    }
+
+    fun deleteRecurringEntry(id: Long) {
+        viewModelScope.launch {
+            runCatching { repository.deleteRecurringEntry(id) }
+                .onSuccess { emitMessage("Recurring template deleted") }
+        }
+    }
+
+    fun exportGstSummaryCsv(
+        fromMillis: Long? = null,
+        toMillis: Long? = null,
+        onFileReady: (File) -> Unit
+    ) {
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { backupEngine.exportGstSummaryToCsvFile(fromMillis, toMillis) }
+            }.onSuccess(onFileReady)
+                .onFailure { emitMessage("GST CSV export failed: ${it.message}") }
+        }
+    }
+
+    fun setAutoLockTimeoutSeconds(seconds: Int) {
+        viewModelScope.launch { runCatching { settingsStore.setAutoLockTimeoutSeconds(seconds) } }
+    }
+
+    fun setHideInRecentsEnabled(enabled: Boolean) {
+        viewModelScope.launch { runCatching { settingsStore.setHideInRecentsEnabled(enabled) } }
+    }
+
+    fun setDueDateNotificationsEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            runCatching {
+                settingsStore.setDueDateNotificationsEnabled(enabled)
+                JobSchedulerHelper.scheduleDueDateDigest(app, enabled)
+            }
+        }
+    }
+
+    fun sendDueDateDigestNow() {
+        viewModelScope.launch {
+            val posted = DueDateNotificationHelper.postDigestNow(app)
+            emitMessage(
+                if (posted) "Due-date digest notification sent"
+                else "No overdue items (or notification permission disabled)"
+            )
+        }
+    }
+
+    fun setBackupScheduleIntervalDays(days: Int) {
+        viewModelScope.launch {
+            runCatching {
+                settingsStore.setBackupScheduleIntervalDays(days)
+                JobSchedulerHelper.scheduleBackup(app, days)
+            }.onSuccess {
+                emitMessage(
+                    if (days <= 0) "Scheduled backups turned off"
+                    else "Scheduled backup set: every $days day(s)"
+                )
+            }
+        }
+    }
+
+    fun setAutoBackupFolderUri(uri: String) {
+        viewModelScope.launch {
+            runCatching { settingsStore.setAutoBackupFolderUri(uri) }
+                .onSuccess {
+                    emitMessage(
+                        if (uri.isBlank()) "External backup folder cleared"
+                        else "External backup folder saved"
+                    )
+                }
+        }
+    }
+
+    fun setThermalPrinterWidthMm(widthMm: Int) {
+        viewModelScope.launch { runCatching { settingsStore.setThermalPrinterWidthMm(widthMm) } }
+    }
 }
+

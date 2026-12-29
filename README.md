@@ -5,7 +5,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
 [![Min SDK](https://img.shields.io/badge/Min_SDK-24%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions/nougat)
-[![Latest Release](https://img.shields.io/github/v/release/AdityaChuhan-bot/Len-Den?display_name=tag&label=Latest%20Release&color=0B1F3A)](https://github.com/AdityaChuhan-bot/Len-Den/releases)
+[![Latest Release](https://img.shields.io/github/v/release/AdityaChuhan-bot/Len-Den?display_name=tag&label=Latest%20Release&color=1D4ED8)](https://github.com/AdityaChuhan-bot/Len-Den/releases)
 
 ---
 

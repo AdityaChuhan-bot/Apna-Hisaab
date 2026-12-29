@@ -411,6 +411,25 @@ fun CustomersScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                         }
+                                        val creditLimit = item.party.creditLimitPaise
+                                        if (creditLimit > 0L && bal > 0L) {
+                                            val isOver = bal > creditLimit
+                                            val isNear = bal >= (creditLimit * 8L) / 10L
+                                            if (isOver || isNear) {
+                                                Spacer(Modifier.height(2.dp))
+                                                Text(
+                                                    text = if (isOver) {
+                                                        "Over limit (${MoneyUtils.formatRupees(creditLimit)})"
+                                                    } else {
+                                                        "Near limit (${MoneyUtils.formatRupees(creditLimit)})"
+                                                    },
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = if (isOver) khataColors.payable else khataColors.warning,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                        }
                                     }
                                     Spacer(Modifier.width(KhataTokens.SpacingSm))
                                     KhataBalancePill(
@@ -477,6 +496,12 @@ fun PartyEditorDialog(
     }
     var openingIsReceivable by remember {
         mutableStateOf((initialParty?.openingBalancePaise ?: 0L) >= 0L)
+    }
+    var creditLimitStr by remember {
+        mutableStateOf(
+            initialParty?.creditLimitPaise?.takeIf { it > 0L }
+                ?.let { MoneyUtils.paiseToPlainRupees(it) } ?: ""
+        )
     }
     var profileImagePath by remember { mutableStateOf(initialParty?.profileImagePath) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
@@ -624,6 +649,18 @@ fun PartyEditorDialog(
                     }
                 }
 
+                OutlinedTextField(
+                    value = creditLimitStr,
+                    onValueChange = { creditLimitStr = it; errorMsg = null },
+                    label = { Text("Credit Limit ₹ (Optional, 0 = none)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("party_credit_limit_input")
+                )
+
                 GlassButton(
                     onClick = {
                         photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
@@ -667,6 +704,13 @@ fun PartyEditorDialog(
                                 return@GlassButton
                             }
                     }
+                    val limitPaise = if (creditLimitStr.isBlank()) 0L else {
+                        MoneyUtils.parseRupeesToPaise(creditLimitStr)?.takeIf { it >= 0L }
+                            ?: run {
+                                errorMsg = "Enter a valid non-negative credit limit."
+                                return@GlassButton
+                            }
+                    }
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     isSaving = true
                     errorMsg = null
@@ -678,6 +722,7 @@ fun PartyEditorDialog(
                         address = address.trim(),
                         category = category.trim().ifBlank { "General" },
                         openingBalancePaise = signedOpening,
+                        creditLimitPaise = limitPaise,
                         profileImagePath = profileImagePath
                     )
                     onSave(entity) { err ->

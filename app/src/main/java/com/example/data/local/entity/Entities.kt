@@ -69,7 +69,8 @@ enum class StockMovementType(val displayName: String) {
         Index(value = ["type"]),
         Index(value = ["phone"]),
         Index(value = ["isArchived"]),
-        Index(value = ["externalSourceId"])
+        Index(value = ["externalSourceId"]),
+        Index(value = ["businessId"])
     ]
 )
 data class PartyEntity(
@@ -85,6 +86,8 @@ data class PartyEntity(
     val isArchived: Boolean = false,
     val externalSourceId: String? = null,
     val nextDueDate: Long? = null,
+    val businessId: Long = 1L,
+    val creditLimitPaise: Long = 0L,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -184,7 +187,8 @@ data class CommunicationLogEntity(
     indices = [
         Index(value = ["invoiceNumber"], unique = true),
         Index(value = ["partyId"]),
-        Index(value = ["issueDate"])
+        Index(value = ["issueDate"]),
+        Index(value = ["businessId"])
     ]
 )
 data class InvoiceEntity(
@@ -194,6 +198,7 @@ data class InvoiceEntity(
     val partyName: String,
     val invoiceType: String = InvoiceType.CREDIT_BILL.name,
     val isGst: Boolean = false,
+    val isInterState: Boolean = false,
     val customerGstin: String = "",
     val subtotalPaise: Long = 0L,
     val discountPaise: Long = 0L,
@@ -205,6 +210,7 @@ data class InvoiceEntity(
     val issueDate: Long = System.currentTimeMillis(),
     val dueDate: Long? = null,
     val linkedTransactionId: Long? = null,
+    val businessId: Long = 1L,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -226,6 +232,7 @@ data class InvoiceItemEntity(
     val invoiceId: Long,
     val productId: Long? = null,
     val description: String,
+    val hsnSacCode: String = "",
     /** Quantity stored in milli-units (1000L = 1.000) for exact integer math. */
     val quantityMilliUnits: Long = 1000L,
     val unitPricePaise: Long = 0L,
@@ -239,7 +246,7 @@ data class InvoiceItemEntity(
  */
 @Entity(
     tableName = "products",
-    indices = [Index(value = ["sku"])]
+    indices = [Index(value = ["sku"]), Index(value = ["businessId"])]
 )
 data class ProductEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
@@ -250,6 +257,7 @@ data class ProductEntity(
     val sellingPricePaise: Long = 0L,
     val availableQtyMilliUnits: Long = 0L,
     val lowStockThresholdMilliUnits: Long = 5000L,
+    val businessId: Long = 1L,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -291,7 +299,8 @@ enum class CashbookType(val displayName: String) {
     indices = [
         Index(value = ["timestamp"]),
         Index(value = ["type"]),
-        Index(value = ["isDeleted"])
+        Index(value = ["isDeleted"]),
+        Index(value = ["businessId"])
     ]
 )
 data class CashbookEntryEntity(
@@ -303,7 +312,64 @@ data class CashbookEntryEntity(
     val description: String = "",
     val timestamp: Long = System.currentTimeMillis(),
     val isDeleted: Boolean = false,
+    val businessId: Long = 1L,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
 
+/**
+ * Multi-business / separate book record so shops can separate branches or personal vs business accounts.
+ */
+@Entity(tableName = "businesses")
+data class BusinessEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val name: String,
+    val ownerName: String = "",
+    val phone: String = "",
+    val address: String = "",
+    val gstin: String = "",
+    val upiId: String = "",
+    val isDefault: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+enum class RecurringEntryKind(val displayName: String) {
+    CASHBOOK("Cashbook"),
+    LEDGER("Party Ledger")
+}
+
+enum class RecurringFrequency(val displayName: String) {
+    WEEKLY("Weekly"),
+    MONTHLY("Monthly")
+}
+
+/**
+ * Repeating entry template (rent, salary, EMI, subscription) for one-tap logging in Cashbook or Ledger.
+ */
+@Entity(
+    tableName = "recurring_entries",
+    indices = [
+        Index(value = ["businessId"]),
+        Index(value = ["nextDueMillis"]),
+        Index(value = ["isActive"])
+    ]
+)
+data class RecurringEntryEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0L,
+    val businessId: Long = 1L,
+    val title: String,
+    val entryKind: String = RecurringEntryKind.CASHBOOK.name,
+    val partyId: Long? = null,
+    val type: String = CashbookType.CASH_OUT.name, // CASH_IN/CASH_OUT or YOU_GAVE/YOU_GOT
+    val amountPaise: Long,
+    val category: String = "Rent",
+    val paymentMethod: String = PaymentMethod.CASH.name,
+    val description: String = "",
+    val frequency: String = RecurringFrequency.MONTHLY.name,
+    val nextDueMillis: Long,
+    val lastLoggedMillis: Long? = null,
+    val isActive: Boolean = true,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)

@@ -6,6 +6,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -103,7 +104,14 @@ data class AppSettings(
     val cachedReleaseApkUrl: String = "",
     val cachedReleaseApkSize: Long = 0L,
     val cachedReleasePublishedAt: String = "",
-    val cachedReleaseHtmlUrl: String = ""
+    val cachedReleaseHtmlUrl: String = "",
+    val autoLockTimeoutSeconds: Int = 0,
+    val hideInRecentsEnabled: Boolean = false,
+    val dueDateNotificationsEnabled: Boolean = true,
+    val backupScheduleIntervalDays: Int = 7,
+    val autoBackupFolderUri: String = "",
+    val activeBusinessId: Long = 1L,
+    val thermalPrinterWidthMm: Int = 58
 ) {
     val isPinEnabled: Boolean get() = pinHash.isNotBlank() && pinSalt.isNotBlank()
     val isAppLockEnabled: Boolean get() = isPinEnabled || biometricEnabled
@@ -155,6 +163,13 @@ class SettingsDataStore(private val context: Context) {
         val CACHED_RELEASE_APK_SIZE = longPreferencesKey("cached_release_apk_size")
         val CACHED_RELEASE_PUBLISHED_AT = stringPreferencesKey("cached_release_published_at")
         val CACHED_RELEASE_HTML_URL = stringPreferencesKey("cached_release_html_url")
+        val AUTO_LOCK_TIMEOUT_SECONDS = intPreferencesKey("auto_lock_timeout_seconds")
+        val HIDE_IN_RECENTS_ENABLED = booleanPreferencesKey("hide_in_recents_enabled")
+        val DUE_DATE_NOTIFICATIONS_ENABLED = booleanPreferencesKey("due_date_notifications_enabled")
+        val BACKUP_SCHEDULE_INTERVAL_DAYS = intPreferencesKey("backup_schedule_interval_days")
+        val AUTO_BACKUP_FOLDER_URI = stringPreferencesKey("auto_backup_folder_uri")
+        val ACTIVE_BUSINESS_ID = longPreferencesKey("active_business_id")
+        val THERMAL_PRINTER_WIDTH_MM = intPreferencesKey("thermal_printer_width_mm")
     }
 
     val settingsFlow: Flow<AppSettings> = context.khataProDataStore.data.map { prefs ->
@@ -198,7 +213,14 @@ class SettingsDataStore(private val context: Context) {
             cachedReleaseApkUrl = prefs[Keys.CACHED_RELEASE_APK_URL] ?: "",
             cachedReleaseApkSize = prefs[Keys.CACHED_RELEASE_APK_SIZE] ?: 0L,
             cachedReleasePublishedAt = prefs[Keys.CACHED_RELEASE_PUBLISHED_AT] ?: "",
-            cachedReleaseHtmlUrl = prefs[Keys.CACHED_RELEASE_HTML_URL] ?: ""
+            cachedReleaseHtmlUrl = prefs[Keys.CACHED_RELEASE_HTML_URL] ?: "",
+            autoLockTimeoutSeconds = prefs[Keys.AUTO_LOCK_TIMEOUT_SECONDS] ?: 0,
+            hideInRecentsEnabled = prefs[Keys.HIDE_IN_RECENTS_ENABLED] ?: false,
+            dueDateNotificationsEnabled = prefs[Keys.DUE_DATE_NOTIFICATIONS_ENABLED] ?: true,
+            backupScheduleIntervalDays = prefs[Keys.BACKUP_SCHEDULE_INTERVAL_DAYS] ?: 7,
+            autoBackupFolderUri = prefs[Keys.AUTO_BACKUP_FOLDER_URI] ?: "",
+            activeBusinessId = prefs[Keys.ACTIVE_BUSINESS_ID] ?: 1L,
+            thermalPrinterWidthMm = prefs[Keys.THERMAL_PRINTER_WIDTH_MM] ?: 58
         )
     }
 
@@ -357,4 +379,33 @@ class SettingsDataStore(private val context: Context) {
             prefs.remove(Keys.CACHED_RELEASE_HTML_URL)
         }
     }
+
+    suspend fun setAutoLockTimeoutSeconds(seconds: Int) {
+        context.khataProDataStore.edit { it[Keys.AUTO_LOCK_TIMEOUT_SECONDS] = seconds.coerceAtLeast(0) }
+    }
+
+    suspend fun setHideInRecentsEnabled(enabled: Boolean) {
+        context.khataProDataStore.edit { it[Keys.HIDE_IN_RECENTS_ENABLED] = enabled }
+    }
+
+    suspend fun setDueDateNotificationsEnabled(enabled: Boolean) {
+        context.khataProDataStore.edit { it[Keys.DUE_DATE_NOTIFICATIONS_ENABLED] = enabled }
+    }
+
+    suspend fun setBackupScheduleIntervalDays(days: Int) {
+        context.khataProDataStore.edit { it[Keys.BACKUP_SCHEDULE_INTERVAL_DAYS] = days.coerceAtLeast(0) }
+    }
+
+    suspend fun setAutoBackupFolderUri(uri: String) {
+        context.khataProDataStore.edit { it[Keys.AUTO_BACKUP_FOLDER_URI] = uri }
+    }
+
+    suspend fun setActiveBusinessId(id: Long) {
+        context.khataProDataStore.edit { it[Keys.ACTIVE_BUSINESS_ID] = id.coerceAtLeast(1L) }
+    }
+
+    suspend fun setThermalPrinterWidthMm(widthMm: Int) {
+        context.khataProDataStore.edit { it[Keys.THERMAL_PRINTER_WIDTH_MM] = if (widthMm >= 80) 80 else 58 }
+    }
 }
+

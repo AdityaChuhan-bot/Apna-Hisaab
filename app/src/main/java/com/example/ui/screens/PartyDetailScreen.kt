@@ -187,6 +187,7 @@ fun PartyDetailScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showReminderPreview by remember { mutableStateOf(false) }
     var showDueDateDialog by remember { mutableStateOf(false) }
+    var showCreditLimitDialog by remember { mutableStateOf(false) }
     var reminderChannel by remember { mutableStateOf("SMS") }
     var reminderDraft by remember { mutableStateOf("") }
     var pendingSmsAction by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }
@@ -583,6 +584,29 @@ fun PartyDetailScreen(
                             )
                         }
                     }
+
+                    if (party.creditLimitPaise > 0L) {
+                        val isOver = netBalance > party.creditLimitPaise
+                        val usedPct = ((netBalance.coerceAtLeast(0L) * 100L) / party.creditLimitPaise).coerceAtMost(999L)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Credit Limit: ${MoneyUtils.formatRupees(party.creditLimitPaise)} ($usedPct% used)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isOver) khataColors.heroNegative else khataColors.heroPlatinum
+                            )
+                            if (isOver) {
+                                StatusPill(
+                                    text = "OVER LIMIT",
+                                    color = khataColors.heroNegative,
+                                    containerColor = khataColors.heroSurfaceOverlay
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -605,6 +629,12 @@ fun PartyDetailScreen(
                             label = party.nextDueDate?.let { "Due ${DateUtils.formatShortDate(it)}" } ?: "Due Date",
                             onClick = { showDueDateDialog = true },
                             modifier = Modifier.testTag("party_due_date_bar")
+                        )
+                        PartyActionPill(
+                            icon = Icons.Outlined.CreditCard,
+                            label = if (party.creditLimitPaise > 0L) "Limit ${MoneyUtils.formatRupees(party.creditLimitPaise)}" else "Credit Limit",
+                            onClick = { showCreditLimitDialog = true },
+                            modifier = Modifier.testTag("party_credit_limit_pill")
                         )
                         PartyActionPill(
                             icon = Icons.Outlined.PictureAsPdf,
@@ -1439,6 +1469,60 @@ fun PartyDetailScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showDueDateDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showCreditLimitDialog && party != null) {
+        var limitText by remember(party.creditLimitPaise) {
+            mutableStateOf(
+                party.creditLimitPaise.takeIf { it > 0L }?.let { MoneyUtils.paiseToPlainRupees(it) } ?: ""
+            )
+        }
+        var limitError by remember { mutableStateOf<String?>(null) }
+        GlassDialog(
+            onDismissRequest = { showCreditLimitDialog = false },
+            title = { Text("Credit Limit") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Set a maximum credit limit for ${party.name}. Leave blank or enter 0 to remove the limit.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = limitText,
+                        onValueChange = { limitText = it; limitError = null },
+                        label = { Text("Limit Amount (₹)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    if (limitError != null) {
+                        Text(limitError!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            },
+            confirmButton = {
+                GlassButton(
+                    onClick = {
+                        val parsed = if (limitText.isBlank()) 0L else {
+                            MoneyUtils.parseRupeesToPaise(limitText)?.takeIf { it >= 0L }
+                                ?: run {
+                                    limitError = "Enter a valid non-negative amount."
+                                    return@GlassButton
+                                }
+                        }
+                        viewModel.updatePartyCreditLimit(party.id, parsed)
+                        showCreditLimitDialog = false
+                    },
+                    variant = GlassButtonVariant.PRIMARY,
+                    modifier = Modifier.testTag("save_credit_limit_btn")
+                ) {
+                    Text("Save Limit")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreditLimitDialog = false }) { Text("Cancel") }
             }
         )
     }

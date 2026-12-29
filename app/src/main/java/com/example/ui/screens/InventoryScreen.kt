@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.entity.ProductEntity
 import com.example.data.local.entity.StockMovementEntity
 import com.example.data.local.entity.StockMovementType
+import com.example.ui.components.BarcodeScannerDialog
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.GlassCard
 import com.example.ui.components.KhataPullToRefreshBox
@@ -89,6 +91,7 @@ fun InventoryScreen(
     var showProductDialog by remember { mutableStateOf(false) }
     var adjustingProduct by remember { mutableStateOf<ProductEntity?>(null) }
     var productPendingDelete by remember { mutableStateOf<ProductEntity?>(null) }
+    var showToolbarScanner by remember { mutableStateOf(false) }
 
     val lowStockCount = remember(products) { products.count { it.availableQtyMilliUnits <= it.lowStockThresholdMilliUnits } }
     val productsById = remember(products) { products.associateBy { it.id } }
@@ -98,7 +101,20 @@ fun InventoryScreen(
         topBar = {
             KhataTopAppBar(
                 title = "Inventory (${products.size})",
-                onBack = onBack
+                onBack = onBack,
+                actions = {
+                    IconButton(
+                        onClick = { showToolbarScanner = true },
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .testTag("inventory_scan_barcode_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.QrCodeScanner,
+                            contentDescription = "Scan barcode or SKU"
+                        )
+                    }
+                }
             )
         },
         floatingActionButton = {
@@ -363,6 +379,26 @@ fun InventoryScreen(
             }
         )
     }
+
+    if (showToolbarScanner) {
+        BarcodeScannerDialog(
+            title = "Scan Product Barcode / SKU",
+            onResult = { code ->
+                val trimmed = code.trim()
+                val existing = products.firstOrNull { it.sku.equals(trimmed, ignoreCase = true) }
+                if (existing != null) {
+                    editingProduct = existing
+                    showProductDialog = true
+                    viewModel.emitMessage("Found ${existing.name}")
+                } else {
+                    editingProduct = ProductEntity(name = "", sku = trimmed)
+                    showProductDialog = true
+                    viewModel.emitMessage("New SKU $trimmed scanned")
+                }
+            },
+            onDismiss = { showToolbarScanner = false }
+        )
+    }
 }
 
 @Composable
@@ -380,12 +416,13 @@ private fun ProductEditorDialog(
     var lowStr by remember { mutableStateOf(initial?.let { MoneyUtils.formatMilliUnits(it.lowStockThresholdMilliUnits) } ?: "5") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
+    var showSkuScanner by remember { mutableStateOf(false) }
 
     val haptic = LocalHapticFeedback.current
     AlertDialog(
         onDismissRequest = { if (!isSaving) onDismiss() },
         modifier = Modifier.springScaleEntrance(),
-        title = { Text(if (initial == null) "Add Product" else "Edit Product") },
+        title = { Text(if (initial == null || initial.id == 0L) "Add Product" else "Edit Product") },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -393,8 +430,25 @@ private fun ProductEditorDialog(
             ) {
                 OutlinedTextField(value = name, onValueChange = { name = it; errorMsg = null }, label = { Text("Product Name *") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(value = sku, onValueChange = { sku = it }, label = { Text("SKU") }, singleLine = true, modifier = Modifier.weight(1f))
-                    OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Unit (pcs/kg)") }, singleLine = true, modifier = Modifier.weight(1f))
+                    OutlinedTextField(
+                        value = sku,
+                        onValueChange = { sku = it },
+                        label = { Text("SKU") },
+                        singleLine = true,
+                        trailingIcon = {
+                            IconButton(
+                                onClick = { showSkuScanner = true },
+                                modifier = Modifier.minimumInteractiveComponentSize()
+                            ) {
+                                Icon(
+                                    Icons.Outlined.QrCodeScanner,
+                                    contentDescription = "Scan SKU barcode"
+                                )
+                            }
+                        },
+                        modifier = Modifier.weight(1.3f)
+                    )
+                    OutlinedTextField(value = unit, onValueChange = { unit = it }, label = { Text("Unit (pcs/kg)") }, singleLine = true, modifier = Modifier.weight(0.9f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(value = buyStr, onValueChange = { buyStr = it; errorMsg = null }, label = { Text("Purchase ₹") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.weight(1f))
@@ -450,6 +504,14 @@ private fun ProductEditorDialog(
         },
         dismissButton = { TextButton(enabled = !isSaving, onClick = onDismiss) { Text("Cancel") } }
     )
+
+    if (showSkuScanner) {
+        BarcodeScannerDialog(
+            title = "Scan SKU Barcode",
+            onResult = { code -> sku = code.trim() },
+            onDismiss = { showSkuScanner = false }
+        )
+    }
 }
 
 @Composable

@@ -5,6 +5,7 @@ import com.example.data.local.KhataProDatabase
 import com.example.data.local.dao.PartyWithSummary
 import com.example.data.local.dao.TransactionWithParty
 import com.example.data.local.entity.AuditLogEntity
+import com.example.data.local.entity.BusinessEntity
 import com.example.data.local.entity.CashbookEntryEntity
 import com.example.data.local.entity.CashbookType
 import com.example.data.local.entity.CommunicationLogEntity
@@ -16,6 +17,9 @@ import com.example.data.local.entity.PartyEntity
 import com.example.data.local.entity.PartyType
 import com.example.data.local.entity.PaymentMethod
 import com.example.data.local.entity.ProductEntity
+import com.example.data.local.entity.RecurringEntryEntity
+import com.example.data.local.entity.RecurringEntryKind
+import com.example.data.local.entity.RecurringFrequency
 import com.example.data.local.entity.StockMovementEntity
 import com.example.data.local.entity.StockMovementType
 import com.example.data.local.entity.TransactionEntity
@@ -23,6 +27,7 @@ import com.example.data.local.entity.TransactionType
 import com.example.util.DateUtils
 import com.example.util.MoneyUtils
 import com.example.util.ValidationUtils
+import java.util.Calendar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -86,6 +91,8 @@ class LedgerRepository(private val db: KhataProDatabase) {
     private val invoiceDao = db.invoiceDao()
     private val inventoryDao = db.inventoryDao()
     private val cashbookDao = db.cashbookDao()
+    private val businessDao = db.businessDao()
+    private val recurringDao = db.recurringEntryDao()
 
     fun observeActiveParties(): Flow<List<PartyWithSummary>> =
         partyDao.observePartiesWithSummary(archived = false)
@@ -943,6 +950,218 @@ class LedgerRepository(private val db: KhataProDatabase) {
         )
     }
 
+    // -------------------------------------------------------------------------
+    // RECYCLE BIN (SOFT-DELETED ENTRIES)
+    // -------------------------------------------------------------------------
+
+    fun observeDeletedTransactions(): Flow<List<TransactionWithParty>> =
+        transactionDao.observeDeletedTransactions()
+
+    fun observeDeletedCashbookEntries(): Flow<List<CashbookEntryEntity>> =
+        cashbookDao.observeDeletedEntries()
+
+    suspend fun permanentlyDeleteTransaction(transactionId: Long) = db.withTransaction {
+        val existing = transactionDao.getById(transactionId) ?: return@withTransaction
+        transactionDao.permanentlyDeleteById(transactionId)
+        auditLogDao.insertLog(
+            AuditLogEntity(
+                entityType = "TRANSACTION",
+                entityId = transactionId,
+                action = "PURGE",
+                summary = "Permanently deleted ${MoneyUtils.formatRupees(existing.amountPaise)}"
+            )
+        )
+    }
+
+    suspend fun permanentlyDeleteCashbookEntry(entryId: Long) = db.withTransaction {
+        val existing = cashbookDao.getById(entryId) ?: return@withTransaction
+        cashbookDao.permanentlyDeleteEntry(entryId)
+        auditLogDao.insertLog(
+            AuditLogEntity(
+                entityType = "CASHBOOK",
+                entityId = entryId,
+                action = "PURGE",
+                summary = "Permanently deleted Cashbook ${MoneyUtils.formatRupees(existing.amountPaise)}"
+            )
+        )
+    }
+
+    suspend fun emptyTrash() = db.withTransaction {
+        transactionDao.purgeAllDeletedTransactions()
+        cashbookDao.purgeAllDeletedEntries()
+        auditLogDao.insertLog(
+            AuditLogEntity(
+                entityType = "SYSTEM",
+                entityId = 0L,
+                action = "PURGE",
+                summary = "Emptied Recycle Bin"
+            )
+        )
+    }
+
+    // -------------------------------------------------------------------------
+    // MULTI-BUSINESS / SEPARATE BOOKS
+    // -------------------------------------------------------------------------
+
+    fun observeBusinesses(): Flow<List<BusinessEntity>> = businessDao.observeAllBusinesses()
+
+    suspend fun getBusinessesOnce(): List<BusinessEntity> = businessDao.getAllBusinessesOnce()
+
+    suspend fun saveBusiness(business: BusinessEntity): Long = db.withTransaction {
+        val name = business.name.trim()
+        require(name.isNotBlank()) { "Business / book name is required." }
+        ValidationUtils.validateOptionalGstin(business.gstin)?.let { throw IllegalArgumentException(it) }
+        val now = System.currentTimeMillis()
+        val clean = business.copy(
+            name = name,
+            ownerName = business.ownerName.trim(),
+            phone = business.phone.trim(),
+            address = business.address.trim(),
+            gstin = business.gstin.trim().uppercase(),
+            upiId = business.upiId.trim(),
+            updatedAt = now
+        )
+        if (clean.id == 0L) {
+            businessDao.insertBusiness(clean.copy(createdAt = now, isDefault = false))
+        } else {
+            val existing = businessDao.getBusinessById(clean.id)
+            businessDao.updateBusiness(clean.copy(createdAt = existing?.createdAt ?: now, isDefault = existing?.isDefault ?: false))
+            clean.id
+        }
+    }
+
+    suspend fun deleteBusiness(businessId: Long) = db.withTransaction {
+        val existing = businessDao.getBusinessById(businessId) ?: return@withTransaction
+        require(!existing.isDefault) { "The default business book cannot be deleted." }
+        businessDao.deleteNonDefaultBusiness(businessId)
+    }
+
+    // -------------------------------------------------------------------------
+    // PARTY CREDIT LIMITS
+    // -------------------------------------------------------------------------
+
+    suspend fun updatePartyCreditLimit(partyId: Long, creditLimitPaise: Long) = db.withTransaction {
+        val safeLimit = creditLimitPaise.coerceAtLeast(0L)
+        partyDao.updateCreditLimit(partyId, safeLimit)
+    }
+
+    // -------------------------------------------------------------------------
+    // RECURRING ENTRIES
+    // -------------------------------------------------------------------------
+
+    fun observeRecurringEntries(): Flow<List<RecurringEntryEntity>> = recurringDao.observeAll()
+
+    suspend fun saveRecurringEntry(entry: RecurringEntryEntity): Long = db.withTransaction {
+        val title = entry.title.trim()
+        require(title.isNotBlank()) { "Title is required." }
+        require(entry.amountPaise > 0L && entry.amountPaise <= ValidationUtils.MAX_AMOUNT_PAISE) {
+            "Amount must be greater than ₹0."
+        }
+        if (entry.entryKind == RecurringEntryKind.LEDGER.name) {
+            require(entry.partyId != null && partyDao.getPartyById(entry.partyId) != null) {
+                "Select a valid customer or supplier for a Ledger recurring entry."
+            }
+        }
+        val now = System.currentTimeMillis()
+        val clean = entry.copy(
+            title = title,
+            category = entry.category.trim().ifBlank { "General" },
+            description = entry.description.trim(),
+            paymentMethod = PaymentMethod.fromString(entry.paymentMethod).name,
+            updatedAt = now
+        )
+        if (clean.id == 0L) {
+            recurringDao.insert(clean.copy(createdAt = now))
+        } else {
+            val existing = recurringDao.getById(clean.id)
+            recurringDao.update(clean.copy(createdAt = existing?.createdAt ?: now))
+            clean.id
+        }
+    }
+
+    suspend fun toggleRecurringEntryActive(id: Long, active: Boolean) = db.withTransaction {
+        val existing = recurringDao.getById(id) ?: return@withTransaction
+        recurringDao.update(existing.copy(isActive = active, updatedAt = System.currentTimeMillis()))
+    }
+
+    suspend fun deleteRecurringEntry(id: Long) = db.withTransaction {
+        recurringDao.deleteById(id)
+    }
+
+    suspend fun logRecurringEntryNow(id: Long): Boolean = db.withTransaction {
+        val item = recurringDao.getById(id) ?: return@withTransaction false
+        val now = System.currentTimeMillis()
+        if (item.entryKind == RecurringEntryKind.LEDGER.name && item.partyId != null) {
+            val txnType = if (item.type == TransactionType.YOU_GOT.name) TransactionType.YOU_GOT.name else TransactionType.YOU_GAVE.name
+            transactionDao.insertTransaction(
+                TransactionEntity(
+                    partyId = item.partyId,
+                    type = txnType,
+                    amountPaise = item.amountPaise,
+                    timestamp = now,
+                    description = item.title,
+                    note = item.description.ifBlank { "Logged from Recurring (${item.frequency.lowercase()})" },
+                    paymentMethod = item.paymentMethod,
+                    category = item.category,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+        } else {
+            val cbType = if (item.type == CashbookType.CASH_IN.name) CashbookType.CASH_IN.name else CashbookType.CASH_OUT.name
+            cashbookDao.insertEntry(
+                CashbookEntryEntity(
+                    type = cbType,
+                    amountPaise = item.amountPaise,
+                    category = item.category,
+                    paymentMethod = item.paymentMethod,
+                    description = item.description.ifBlank { item.title },
+                    timestamp = now,
+                    businessId = item.businessId,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+        }
+        recurringDao.update(
+            item.copy(
+                lastLoggedMillis = now,
+                nextDueMillis = advanceRecurringDate(item.nextDueMillis, item.frequency),
+                updatedAt = now
+            )
+        )
+        auditLogDao.insertLog(
+            AuditLogEntity(
+                entityType = "RECURRING",
+                entityId = item.id,
+                action = "CREATE",
+                summary = "Logged recurring '${item.title}' (${MoneyUtils.formatRupees(item.amountPaise)})"
+            )
+        )
+        true
+    }
+
+    suspend fun skipRecurringEntry(id: Long) = db.withTransaction {
+        val item = recurringDao.getById(id) ?: return@withTransaction
+        val now = System.currentTimeMillis()
+        recurringDao.update(
+            item.copy(
+                nextDueMillis = advanceRecurringDate(item.nextDueMillis, item.frequency),
+                updatedAt = now
+            )
+        )
+    }
+
+    private fun advanceRecurringDate(fromMillis: Long, frequency: String): Long {
+        val cal = Calendar.getInstance().apply { timeInMillis = maxOf(fromMillis, System.currentTimeMillis()) }
+        if (frequency == RecurringFrequency.WEEKLY.name) {
+            cal.add(Calendar.DAY_OF_YEAR, 7)
+        } else {
+            cal.add(Calendar.MONTH, 1)
+        }
+        return cal.timeInMillis
+    }
+
     private fun partyToJson(p: PartyEntity): String = JSONObject().apply {
         put("id", p.id); put("name", p.name); put("phone", p.phone)
         put("type", p.type); put("openingBalancePaise", p.openingBalancePaise)
@@ -957,3 +1176,39 @@ class LedgerRepository(private val db: KhataProDatabase) {
         put("dueDate", t.dueDate ?: JSONObject.NULL)
     }.toString()
 }
+
+data class ReceivablesAgingSummary(
+    val bucket0To30Paise: Long = 0L,
+    val bucket31To60Paise: Long = 0L,
+    val bucket61To90Paise: Long = 0L,
+    val bucket90PlusPaise: Long = 0L,
+    val count0To30: Int = 0,
+    val count31To60: Int = 0,
+    val count61To90: Int = 0,
+    val count90Plus: Int = 0
+) {
+    val totalReceivablePaise: Long
+        get() = bucket0To30Paise + bucket31To60Paise + bucket61To90Paise + bucket90PlusPaise
+
+    companion object {
+        fun compute(parties: List<PartyWithSummary>, nowMillis: Long = System.currentTimeMillis()): ReceivablesAgingSummary {
+            val dayMs = 86_400_000L
+            var b0 = 0L; var b31 = 0L; var b61 = 0L; var b90 = 0L
+            var c0 = 0; var c31 = 0; var c61 = 0; var c90 = 0
+            for (p in parties) {
+                val owed = p.netBalancePaise
+                if (owed <= 0L) continue
+                val refTs = p.party.nextDueDate ?: p.lastTransactionTimestamp ?: p.party.createdAt
+                val ageDays = ((nowMillis - refTs).coerceAtLeast(0L) / dayMs).toInt()
+                when {
+                    ageDays <= 30 -> { b0 += owed; c0++ }
+                    ageDays <= 60 -> { b31 += owed; c31++ }
+                    ageDays <= 90 -> { b61 += owed; c61++ }
+                    else -> { b90 += owed; c90++ }
+                }
+            }
+            return ReceivablesAgingSummary(b0, b31, b61, b90, c0, c31, c61, c90)
+        }
+    }
+}
+

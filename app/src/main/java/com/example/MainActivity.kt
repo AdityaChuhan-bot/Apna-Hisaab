@@ -99,7 +99,9 @@ import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.screens.AdvancedSettingsScreen
 import com.example.ui.screens.AppLockScreen
 import com.example.ui.screens.AppUpdateScreen
+import com.example.data.jobs.JobSchedulerHelper
 import com.example.ui.screens.BillingScreen
+import com.example.ui.screens.BusinessBooksScreen
 import com.example.ui.screens.BusinessCardScreen
 import com.example.ui.screens.CashbookScreen
 import com.example.ui.screens.CustomersScreen
@@ -108,12 +110,15 @@ import com.example.ui.screens.ImportWizardScreen
 import com.example.ui.screens.InventoryScreen
 import com.example.ui.screens.PartyDetailScreen
 import com.example.ui.screens.PartyEditorDialog
+import com.example.ui.screens.RecycleBinScreen
+import com.example.ui.screens.RecurringEntriesScreen
 import com.example.ui.screens.RemindersScreen
 import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.screens.TransactionEditorDialog
 import com.example.ui.screens.TransactionsScreen
 import com.example.ui.screens.UpiQrScreen
+import com.example.util.DateUtils
 import com.example.data.local.AnimationStyle
 import com.example.ui.components.LiquidGlassBackdrop
 import com.example.ui.components.LocalBottomBarScrollConnection
@@ -145,6 +150,14 @@ const val ROUTE_CASHBOOK = "cashbook"
 const val ROUTE_BUSINESS_CARD = "business_card"
 const val ROUTE_UPI_QR = "upi_qr?partyId={partyId}&amountPaise={amountPaise}"
 const val ROUTE_APP_UPDATE = "app_update"
+const val ROUTE_RECYCLE_BIN = "recycle_bin"
+const val ROUTE_RECURRING = "recurring"
+const val ROUTE_BUSINESS_BOOKS = "business_books"
+
+private const val ACTION_ADD_ENTRY = "com.aistudio.khatapro.ACTION_ADD_ENTRY"
+private const val ACTION_NEW_BILL = "com.aistudio.khatapro.ACTION_NEW_BILL"
+private const val ACTION_CASHBOOK = "com.aistudio.khatapro.ACTION_CASHBOOK"
+private const val ACTION_REMINDERS = "com.aistudio.khatapro.ACTION_REMINDERS"
 
 private data class TopLevelDestination(
     val route: String,
@@ -174,6 +187,8 @@ class MainActivity : FragmentActivity() {
 
     private val viewModel: KhataProViewModel by viewModels()
     private val openUpdatesSignal = kotlinx.coroutines.flow.MutableStateFlow(false)
+    private val shortcutActionSignal = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    private var lastBackgroundedMillis: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -185,12 +200,22 @@ class MainActivity : FragmentActivity() {
             val settingsLoaded by viewModel.settingsLoaded.collectAsStateWithLifecycle()
             val isUnlocked by viewModel.isUnlocked.collectAsStateWithLifecycle()
             val shouldOpenUpdates by openUpdatesSignal.collectAsStateWithLifecycle()
+            val pendingShortcut by shortcutActionSignal.collectAsStateWithLifecycle()
 
-            LaunchedEffect(settings.isAppLockEnabled) {
-                if (settings.isAppLockEnabled) {
+            LaunchedEffect(settings.isAppLockEnabled, settings.hideInRecentsEnabled) {
+                if (settings.isAppLockEnabled || settings.hideInRecentsEnabled) {
                     window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 } else {
                     window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                }
+            }
+
+            LaunchedEffect(settingsLoaded) {
+                if (settingsLoaded) {
+                    runCatching {
+                        JobSchedulerHelper.scheduleDueDateDigest(applicationContext, settings.dueDateNotificationsEnabled)
+                        JobSchedulerHelper.scheduleBackup(applicationContext, settings.backupScheduleIntervalDays)
+                    }
                 }
             }
 
@@ -220,7 +245,9 @@ class MainActivity : FragmentActivity() {
                                 viewModel = viewModel,
                                 settings = settings,
                                 shouldOpenUpdates = shouldOpenUpdates,
-                                onConsumedOpenUpdates = { openUpdatesSignal.value = false }
+                                onConsumedOpenUpdates = { openUpdatesSignal.value = false },
+                                pendingShortcutAction = pendingShortcut,
+                                onConsumedShortcutAction = { shortcutActionSignal.value = null }
                             )
                         }
                     }
@@ -240,12 +267,33 @@ class MainActivity : FragmentActivity() {
             openUpdatesSignal.value = true
             intent.removeExtra(UpdateNotificationHelper.EXTRA_OPEN_UPDATES)
         }
+        when (intent?.action) {
+            ACTION_ADD_ENTRY, ACTION_NEW_BILL, ACTION_CASHBOOK, ACTION_REMINDERS -> {
+                shortcutActionSignal.value = intent.action
+                intent.action = Intent.ACTION_MAIN
+            }
+        }
     }
 
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && viewModel.settings.value.isAppLockEnabled) {
-            viewModel.lockApp()
+        if (!isChangingConfigurations) {
+            lastBackgroundedMillis = System.currentTimeMillis()
+            val s = viewModel.settings.value
+            if (s.isAppLockEnabled && s.autoLockTimeoutSeconds <= 0) {
+                viewModel.lockApp()
+            }
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val s = viewModel.settings.value
+        val timeoutMs = s.autoLockTimeoutSeconds.coerceAtLeast(0) * 1000L
+        if (s.isAppLockEnabled && timeoutMs > 0L && lastBackgroundedMillis > 0L) {
+            if (System.currentTimeMillis() - lastBackgroundedMillis >= timeoutMs) {
+                viewModel.lockApp()
+            }
         }
     }
 
@@ -296,7 +344,9 @@ private fun KhataProShell(
     viewModel: KhataProViewModel,
     settings: com.example.data.local.AppSettings,
     shouldOpenUpdates: Boolean = false,
-    onConsumedOpenUpdates: () -> Unit = {}
+    onConsumedOpenUpdates: () -> Unit = {},
+    pendingShortcutAction: String? = null,
+    onConsumedShortcutAction: () -> Unit = {}
 ) {
     val strings = LocalKhataStrings.current
     val khataColors = LocalKhataColors.current
@@ -398,6 +448,27 @@ private fun KhataProShell(
                 navController.navigate(ROUTE_APP_UPDATE) {
                     launchSingleTop = true
                 }
+            }
+        }
+    }
+
+    LaunchedEffect(pendingShortcutAction) {
+        when (pendingShortcutAction) {
+            ACTION_ADD_ENTRY -> {
+                onConsumedShortcutAction()
+                txnModalRequest = TransactionModalRequest()
+            }
+            ACTION_NEW_BILL -> {
+                onConsumedShortcutAction()
+                navController.navigate(ROUTE_BILLING) { launchSingleTop = true }
+            }
+            ACTION_CASHBOOK -> {
+                onConsumedShortcutAction()
+                navController.navigate(ROUTE_CASHBOOK) { launchSingleTop = true }
+            }
+            ACTION_REMINDERS -> {
+                onConsumedShortcutAction()
+                navController.navigate(ROUTE_REMINDERS) { launchSingleTop = true }
             }
         }
     }
@@ -720,6 +791,14 @@ private fun KhataProShell(
 
                         composable(ROUTE_SETTINGS) {
                             val updateState by viewModel.updateUiState.collectAsStateWithLifecycle()
+                            val deletedTxns by viewModel.deletedTransactions.collectAsStateWithLifecycle()
+                            val deletedCash by viewModel.deletedCashbookEntries.collectAsStateWithLifecycle()
+                            val recurringList by viewModel.recurringEntries.collectAsStateWithLifecycle()
+                            val businessBooks by viewModel.businesses.collectAsStateWithLifecycle()
+                            val endOfToday = remember { DateUtils.endOfDayMillis(System.currentTimeMillis()) }
+                            val recurringDueCount = remember(recurringList, endOfToday) {
+                                recurringList.count { it.isActive && it.nextDueMillis <= endOfToday }
+                            }
                             SettingsScreen(
                                 settings = settings,
                                 onUpdateBusinessProfile = viewModel::updateBusinessProfile,
@@ -737,6 +816,15 @@ private fun KhataProShell(
                                 onSetAutoWhatsAppOnPaymentEnabled = viewModel::setAutoWhatsAppOnPaymentEnabled,
                                 onOpenReports = { navController.navigate(ROUTE_REPORTS) },
                                 onOpenCashbook = { navController.navigate(ROUTE_CASHBOOK) },
+                                onOpenBusinessBooks = { navController.navigate(ROUTE_BUSINESS_BOOKS) },
+                                onOpenRecurringEntries = { navController.navigate(ROUTE_RECURRING) },
+                                onOpenRecycleBin = { navController.navigate(ROUTE_RECYCLE_BIN) },
+                                recycleBinCount = deletedTxns.size + deletedCash.size,
+                                recurringDueCount = recurringDueCount,
+                                businessBooksCount = businessBooks.size.coerceAtLeast(1),
+                                onSetAutoLockTimeoutSeconds = viewModel::setAutoLockTimeoutSeconds,
+                                onSetHideInRecentsEnabled = viewModel::setHideInRecentsEnabled,
+                                onSetThermalPrinterWidthMm = viewModel::setThermalPrinterWidthMm,
                                 onOpenAdvancedSettings = { navController.navigate(ROUTE_ADVANCED_SETTINGS) },
                                 isUpdateAvailable = updateState.isUpdateAvailable,
                                 installedVersionName = updateState.installedVersionName.ifBlank { BuildConfig.VERSION_NAME },
@@ -770,12 +858,15 @@ private fun KhataProShell(
                                 settings = settings,
                                 localBackups = localBackups,
                                 onSetAutoBackupEnabled = viewModel::setAutoBackupEnabled,
+                                onSetBackupScheduleIntervalDays = viewModel::setBackupScheduleIntervalDays,
+                                onSetAutoBackupFolderUri = viewModel::setAutoBackupFolderUri,
                                 onUpdateTemplates = viewModel::updateMessageTemplates,
                                 onCreateLocalBackup = viewModel::createLocalBackup,
                                 onExportBackupToUri = viewModel::exportBackupToUri,
                                 onVerifyBackupText = viewModel::verifyBackupText,
                                 onRestoreBackupPayload = viewModel::restoreBackupPayload,
                                 onExportCsv = { onReady -> viewModel.exportCsv(onFileReady = onReady) },
+                                onExportGstCsv = { onReady -> viewModel.exportGstSummaryCsv(onFileReady = onReady) },
                                 onOpenImportWizard = { navController.navigate(ROUTE_IMPORT_WIZARD) },
                                 onOpenBilling = { navController.navigate(ROUTE_BILLING) },
                                 onOpenInventory = { navController.navigate(ROUTE_INVENTORY) },
@@ -833,6 +924,8 @@ private fun KhataProShell(
                                 logs = commLogs,
                                 settings = settings,
                                 onRecordCommunication = viewModel::recordCommunication,
+                                onSetDueDateNotificationsEnabled = viewModel::setDueDateNotificationsEnabled,
+                                onSendDigestNow = viewModel::sendDueDateDigestNow,
                                 onEmitMessage = viewModel::emitMessage,
                                 onBack = { navController.popBackStack() }
                             )
@@ -847,6 +940,7 @@ private fun KhataProShell(
                                 invoices = allInvoices,
                                 activeParties = activeParties,
                                 products = allProducts,
+                                settings = settings,
                                 onBack = { navController.popBackStack() }
                             )
                         }
@@ -898,6 +992,52 @@ private fun KhataProShell(
                                 activeParties = activeParties,
                                 initialPartyId = pId,
                                 initialAmountPaise = amount,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(ROUTE_RECYCLE_BIN) {
+                            val deletedTxns by viewModel.deletedTransactions.collectAsStateWithLifecycle()
+                            val deletedCash by viewModel.deletedCashbookEntries.collectAsStateWithLifecycle()
+                            RecycleBinScreen(
+                                deletedTransactions = deletedTxns,
+                                deletedCashbookEntries = deletedCash,
+                                onRestoreTransaction = viewModel::restoreDeletedTransaction,
+                                onPurgeTransaction = viewModel::permanentlyDeleteTransaction,
+                                onRestoreCashbook = viewModel::restoreDeletedCashbookEntry,
+                                onPurgeCashbook = viewModel::permanentlyDeleteCashbookEntry,
+                                onEmptyTrash = viewModel::emptyRecycleBin,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(ROUTE_RECURRING) {
+                            val recurringList by viewModel.recurringEntries.collectAsStateWithLifecycle()
+                            val activeParties by viewModel.activeParties.collectAsStateWithLifecycle()
+                            RecurringEntriesScreen(
+                                entries = recurringList,
+                                parties = activeParties,
+                                activeBusinessId = settings.activeBusinessId,
+                                onSaveEntry = viewModel::saveRecurringEntry,
+                                onToggleActive = viewModel::toggleRecurringEntryActive,
+                                onLogNow = viewModel::logRecurringEntryNow,
+                                onSkip = viewModel::skipRecurringEntry,
+                                onDelete = viewModel::deleteRecurringEntry,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(ROUTE_BUSINESS_BOOKS) {
+                            val businesses by viewModel.businesses.collectAsStateWithLifecycle()
+                            BusinessBooksScreen(
+                                businesses = businesses,
+                                activeBusinessId = settings.activeBusinessId,
+                                onSelectBusiness = { book ->
+                                    viewModel.selectActiveBusiness(book)
+                                    navController.popBackStack()
+                                },
+                                onSaveBusiness = viewModel::saveBusiness,
+                                onDeleteBusiness = viewModel::deleteBusiness,
                                 onBack = { navController.popBackStack() }
                             )
                         }

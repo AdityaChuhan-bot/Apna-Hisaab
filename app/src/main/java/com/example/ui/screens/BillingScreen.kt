@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,9 +25,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -51,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,12 +67,14 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.example.data.local.AppSettings
 import com.example.data.local.dao.PartyWithSummary
 import com.example.data.local.entity.InvoiceEntity
 import com.example.data.local.entity.InvoiceItemEntity
 import com.example.data.local.entity.InvoiceStatus
 import com.example.data.local.entity.InvoiceType
 import com.example.data.local.entity.ProductEntity
+import com.example.ui.components.BarcodeScannerDialog
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.GlassCard
 import com.example.ui.components.KhataPullToRefreshBox
@@ -86,11 +95,15 @@ import com.example.ui.viewmodel.KhataProViewModel
 import com.example.util.CommunicationUtils
 import com.example.util.DateUtils
 import com.example.util.MoneyUtils
+import com.example.util.PairedPrinterDevice
+import com.example.util.ThermalPrinterHelper
 import com.example.util.ValidationUtils
+import kotlinx.coroutines.launch
 
 private data class DraftLineItem(
     val productId: Long? = null,
     val description: String = "",
+    val hsnSacCode: String = "",
     val qtyStr: String = "1",
     val priceStr: String = "",
     val taxPercentStr: String = "18"
@@ -103,15 +116,43 @@ fun BillingScreen(
     invoices: List<InvoiceEntity>,
     activeParties: List<PartyWithSummary>,
     products: List<ProductEntity>,
+    settings: AppSettings = AppSettings(),
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val khataColors = LocalKhataColors.current
+    val scope = rememberCoroutineScope()
 
     var showEditor by remember { mutableStateOf(false) }
     var editingInvoiceId by remember { mutableStateOf<Long?>(null) }
     var invoicePendingDelete by remember { mutableStateOf<InvoiceEntity?>(null) }
+    var thermalTargetInvoiceId by remember { mutableStateOf<Long?>(null) }
+    var pairedPrinters by remember { mutableStateOf<List<PairedPrinterDevice>>(emptyList()) }
+    var showThermalPicker by remember { mutableStateOf(false) }
+    var thermalStatusMessage by remember { mutableStateOf<String?>(null) }
+
+    val btPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            pairedPrinters = ThermalPrinterHelper.listPairedPrinters(context)
+            showThermalPicker = true
+        } else {
+            viewModel.emitMessage("Allow Nearby Devices (Bluetooth) permission to print thermal receipts")
+        }
+    }
+
+    fun openThermalPrint(invoiceId: Long) {
+        thermalTargetInvoiceId = invoiceId
+        thermalStatusMessage = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !ThermalPrinterHelper.hasBluetoothPermission(context)) {
+            btPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            pairedPrinters = ThermalPrinterHelper.listPairedPrinters(context)
+            showThermalPicker = true
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -243,7 +284,20 @@ fun BillingScreen(
                                 ) {
                                     Icon(Icons.Outlined.Print, contentDescription = null, modifier = Modifier.size(15.dp))
                                     Spacer(Modifier.width(4.dp))
-                                    Text("Print", style = MaterialTheme.typography.labelSmall)
+                                    Text("PDF", style = MaterialTheme.typography.labelSmall)
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        openThermalPrint(inv.id)
+                                    },
+                                    shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.testTag("thermal_print_invoice_${inv.id}")
+                                ) {
+                                    Icon(Icons.Outlined.Bluetooth, contentDescription = null, modifier = Modifier.size(15.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("${settings.thermalPrinterWidthMm}mm", style = MaterialTheme.typography.labelSmall)
                                 }
                                 Spacer(Modifier.weight(1f))
                                 IconButton(
@@ -298,6 +352,66 @@ fun BillingScreen(
             }
         )
     }
+
+    if (showThermalPicker && thermalTargetInvoiceId != null) {
+        val targetId = thermalTargetInvoiceId!!
+        AlertDialog(
+            onDismissRequest = { showThermalPicker = false },
+            title = { Text("Print Thermal Receipt (${settings.thermalPrinterWidthMm}mm)") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (pairedPrinters.isEmpty()) {
+                        Text(
+                            "No paired Bluetooth printers found. Pair your 58mm or 80mm ESC/POS printer in Android Bluetooth settings, then try again.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        pairedPrinters.forEach { device ->
+                            OutlinedButton(
+                                onClick = {
+                                    thermalStatusMessage = "Printing to ${device.name}..."
+                                    scope.launch {
+                                        val loaded = viewModel.getInvoiceWithItems(targetId)
+                                        if (loaded == null) {
+                                            thermalStatusMessage = "Invoice not found."
+                                            return@launch
+                                        }
+                                        val text = ThermalPrinterHelper.formatInvoiceReceiptText(
+                                            settings = settings,
+                                            invoice = loaded.invoice,
+                                            items = loaded.items,
+                                            widthMm = settings.thermalPrinterWidthMm
+                                        )
+                                        ThermalPrinterHelper.printTextToDevice(context, device.address, text)
+                                            .onSuccess {
+                                                viewModel.emitMessage("Printed receipt on ${device.name}")
+                                                showThermalPicker = false
+                                            }
+                                            .onFailure { err ->
+                                                thermalStatusMessage = err.message ?: "Failed to connect to ${device.name}"
+                                            }
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Icon(Icons.Outlined.Bluetooth, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text("${device.name} (${device.address})")
+                            }
+                        }
+                    }
+                    thermalStatusMessage?.let { msg ->
+                        Text(msg, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showThermalPicker = false }) { Text("Close") }
+            }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -312,6 +426,8 @@ private fun InvoiceEditorDialog(
     var invoiceNumber by remember { mutableStateOf("") }
     var invoiceType by remember { mutableStateOf(InvoiceType.CREDIT_BILL) }
     var isGst by remember { mutableStateOf(false) }
+    var isInterState by remember { mutableStateOf(false) }
+    var showBarcodeScanner by remember { mutableStateOf(false) }
     var selectedPartyId by remember { mutableStateOf(activeParties.firstOrNull()?.party?.id) }
     var customPartyName by remember { mutableStateOf(activeParties.firstOrNull()?.party?.name ?: "Walk-in Customer") }
     var partyExpanded by remember { mutableStateOf(false) }
@@ -334,6 +450,7 @@ private fun InvoiceEditorDialog(
                 invoiceNumber = loaded.invoice.invoiceNumber
                 invoiceType = runCatching { InvoiceType.valueOf(loaded.invoice.invoiceType) }.getOrDefault(InvoiceType.CREDIT_BILL)
                 isGst = loaded.invoice.isGst
+                isInterState = loaded.invoice.isInterState
                 selectedPartyId = loaded.invoice.partyId
                 customPartyName = loaded.invoice.partyName
                 customerGstin = loaded.invoice.customerGstin
@@ -347,6 +464,7 @@ private fun InvoiceEditorDialog(
                         DraftLineItem(
                             productId = item.productId,
                             description = item.description,
+                            hsnSacCode = item.hsnSacCode,
                             qtyStr = MoneyUtils.formatMilliUnits(item.quantityMilliUnits),
                             priceStr = MoneyUtils.paiseToPlainRupees(item.unitPricePaise),
                             taxPercentStr = (item.taxRateBps / 100).toString()
@@ -460,6 +578,15 @@ private fun InvoiceEditorDialog(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
+                    GlassTabBar(
+                        tabs = listOf(
+                            GlassTabItem(label = "Intra-state (CGST+SGST)"),
+                            GlassTabItem(label = "Inter-state (IGST)")
+                        ),
+                        selectedIndex = if (isInterState) 1 else 0,
+                        onSelect = { isInterState = it == 1 },
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 HorizontalDivider()
@@ -509,6 +636,15 @@ private fun InvoiceEditorDialog(
                                 )
                             }
                         }
+                        if (isGst) {
+                            OutlinedTextField(
+                                value = item.hsnSacCode,
+                                onValueChange = { draftItems[idx] = item.copy(hsnSacCode = it.uppercase()) },
+                                label = { Text("HSN / SAC Code (Optional)") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
                 }
 
@@ -516,7 +652,15 @@ private fun InvoiceEditorDialog(
                     OutlinedButton(onClick = { draftItems.add(DraftLineItem()) }) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("Add Item")
+                        Text("Item")
+                    }
+                    OutlinedButton(
+                        onClick = { showBarcodeScanner = true },
+                        modifier = Modifier.testTag("billing_scan_barcode_button")
+                    ) {
+                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Scan")
                     }
                     if (products.isNotEmpty()) {
                         var prodMenu by remember { mutableStateOf(false) }
@@ -524,7 +668,7 @@ private fun InvoiceEditorDialog(
                             OutlinedButton(
                                 onClick = { prodMenu = true },
                                 modifier = Modifier.menuAnchor(MenuAnchorType.PrimaryNotEditable)
-                            ) { Text("Pick from Stock") }
+                            ) { Text("Stock") }
                             ExposedDropdownMenu(expanded = prodMenu, onDismissRequest = { prodMenu = false }) {
                                 products.forEach { prod ->
                                     DropdownMenuItem(
@@ -589,9 +733,17 @@ private fun InvoiceEditorDialog(
                     }
                 }
 
+                val taxSummary = if (isGst && computedTax > 0L) {
+                    if (isInterState) {
+                        " (IGST ${MoneyUtils.formatRupees(computedTax)})"
+                    } else {
+                        val cgst = computedTax / 2L
+                        val sgst = computedTax - cgst
+                        " (CGST ${MoneyUtils.formatRupees(cgst)} + SGST ${MoneyUtils.formatRupees(sgst)})"
+                    }
+                } else ""
                 Text(
-                    text = "Grand Total: ${MoneyUtils.formatRupees(grandTotal, showZeroPaise = true)}" +
-                        if (isGst) " (incl. GST ${MoneyUtils.formatRupees(computedTax)})" else "",
+                    text = "Grand Total: ${MoneyUtils.formatRupees(grandTotal, showZeroPaise = true)}$taxSummary",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -664,6 +816,7 @@ private fun InvoiceEditorDialog(
                                 invoiceId = existingEntity?.id ?: 0L,
                                 productId = d.productId,
                                 description = desc,
+                                hsnSacCode = d.hsnSacCode.trim().uppercase(),
                                 quantityMilliUnits = q,
                                 unitPricePaise = p,
                                 taxRateBps = taxBps
@@ -687,6 +840,7 @@ private fun InvoiceEditorDialog(
                         partyName = customPartyName.trim().ifBlank { "Walk-in Customer" },
                         invoiceType = invoiceType.name,
                         isGst = isGst,
+                        isInterState = isGst && isInterState,
                         customerGstin = customerGstin.trim().uppercase(),
                         discountPaise = discountPaise,
                         paidAmountPaise = paidPaise,
@@ -714,4 +868,42 @@ private fun InvoiceEditorDialog(
             TextButton(enabled = !isSaving, onClick = onDismiss) { Text("Cancel") }
         }
     )
+
+    if (showBarcodeScanner) {
+        BarcodeScannerDialog(
+            title = "Scan Product Barcode / SKU",
+            onResult = { code ->
+                val trimmed = code.trim()
+                val match = products.firstOrNull {
+                    it.sku.equals(trimmed, ignoreCase = true) || it.name.equals(trimmed, ignoreCase = true)
+                }
+                val newDraft = if (match != null) {
+                    DraftLineItem(
+                        productId = match.id,
+                        description = match.name,
+                        qtyStr = "1",
+                        priceStr = MoneyUtils.paiseToPlainRupees(match.sellingPricePaise),
+                        taxPercentStr = if (isGst) "18" else "0"
+                    )
+                } else {
+                    DraftLineItem(
+                        description = "Item $trimmed",
+                        qtyStr = "1",
+                        priceStr = "",
+                        taxPercentStr = if (isGst) "18" else "0"
+                    )
+                }
+                if (draftItems.size == 1 && draftItems[0].description.isBlank() && draftItems[0].priceStr.isBlank()) {
+                    draftItems[0] = newDraft
+                } else {
+                    draftItems.add(newDraft)
+                }
+                viewModel.emitMessage(
+                    if (match != null) "Added ${match.name}"
+                    else "Scanned code $trimmed — enter price"
+                )
+            },
+            onDismiss = { showBarcodeScanner = false }
+        )
+    }
 }

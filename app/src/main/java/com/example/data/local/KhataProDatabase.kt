@@ -7,19 +7,23 @@ import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.local.dao.AuditLogDao
+import com.example.data.local.dao.BusinessDao
 import com.example.data.local.dao.CashbookDao
 import com.example.data.local.dao.CommunicationLogDao
 import com.example.data.local.dao.InventoryDao
 import com.example.data.local.dao.InvoiceDao
 import com.example.data.local.dao.PartyDao
+import com.example.data.local.dao.RecurringEntryDao
 import com.example.data.local.dao.TransactionDao
 import com.example.data.local.entity.AuditLogEntity
+import com.example.data.local.entity.BusinessEntity
 import com.example.data.local.entity.CashbookEntryEntity
 import com.example.data.local.entity.CommunicationLogEntity
 import com.example.data.local.entity.InvoiceEntity
 import com.example.data.local.entity.InvoiceItemEntity
 import com.example.data.local.entity.PartyEntity
 import com.example.data.local.entity.ProductEntity
+import com.example.data.local.entity.RecurringEntryEntity
 import com.example.data.local.entity.StockMovementEntity
 import com.example.data.local.entity.TransactionEntity
 
@@ -33,9 +37,11 @@ import com.example.data.local.entity.TransactionEntity
         InvoiceItemEntity::class,
         ProductEntity::class,
         StockMovementEntity::class,
-        CashbookEntryEntity::class
+        CashbookEntryEntity::class,
+        BusinessEntity::class,
+        RecurringEntryEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class KhataProDatabase : RoomDatabase() {
@@ -46,6 +52,8 @@ abstract class KhataProDatabase : RoomDatabase() {
     abstract fun invoiceDao(): InvoiceDao
     abstract fun inventoryDao(): InventoryDao
     abstract fun cashbookDao(): CashbookDao
+    abstract fun businessDao(): BusinessDao
+    abstract fun recurringEntryDao(): RecurringEntryDao
 
     companion object {
         const val DATABASE_NAME = "khatapro_ledger.db"
@@ -75,6 +83,83 @@ abstract class KhataProDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                val now = System.currentTimeMillis()
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `businesses` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `name` TEXT NOT NULL,
+                        `ownerName` TEXT NOT NULL,
+                        `phone` TEXT NOT NULL,
+                        `address` TEXT NOT NULL,
+                        `gstin` TEXT NOT NULL,
+                        `upiId` TEXT NOT NULL,
+                        `isDefault` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "INSERT OR IGNORE INTO `businesses` (`id`, `name`, `ownerName`, `phone`, `address`, `gstin`, `upiId`, `isDefault`, `createdAt`, `updatedAt`) VALUES (1, 'My Business', '', '', '', '', '', 1, $now, $now)"
+                )
+
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `recurring_entries` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `businessId` INTEGER NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `entryKind` TEXT NOT NULL,
+                        `partyId` INTEGER,
+                        `type` TEXT NOT NULL,
+                        `amountPaise` INTEGER NOT NULL,
+                        `category` TEXT NOT NULL,
+                        `paymentMethod` TEXT NOT NULL,
+                        `description` TEXT NOT NULL,
+                        `frequency` TEXT NOT NULL,
+                        `nextDueMillis` INTEGER NOT NULL,
+                        `lastLoggedMillis` INTEGER,
+                        `isActive` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_recurring_entries_businessId` ON `recurring_entries` (`businessId`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_recurring_entries_nextDueMillis` ON `recurring_entries` (`nextDueMillis`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_recurring_entries_isActive` ON `recurring_entries` (`isActive`)")
+
+                db.execSQL("ALTER TABLE `parties` ADD COLUMN `businessId` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `parties` ADD COLUMN `creditLimitPaise` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_parties_businessId` ON `parties` (`businessId`)")
+
+                db.execSQL("ALTER TABLE `invoices` ADD COLUMN `businessId` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE `invoices` ADD COLUMN `isInterState` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_invoices_businessId` ON `invoices` (`businessId`)")
+
+                db.execSQL("ALTER TABLE `invoice_items` ADD COLUMN `hsnSacCode` TEXT NOT NULL DEFAULT ''")
+
+                db.execSQL("ALTER TABLE `products` ADD COLUMN `businessId` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_products_businessId` ON `products` (`businessId`)")
+
+                db.execSQL("ALTER TABLE `cashbook_entries` ADD COLUMN `businessId` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_cashbook_entries_businessId` ON `cashbook_entries` (`businessId`)")
+            }
+        }
+
+        private val seedCallback = object : Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                super.onCreate(db)
+                val now = System.currentTimeMillis()
+                db.execSQL(
+                    "INSERT OR IGNORE INTO `businesses` (`id`, `name`, `ownerName`, `phone`, `address`, `gstin`, `upiId`, `isDefault`, `createdAt`, `updatedAt`) VALUES (1, 'My Business', '', '', '', '', '', 1, $now, $now)"
+                )
+            }
+        }
+
         @Volatile
         private var INSTANCE: KhataProDatabase? = null
 
@@ -85,7 +170,8 @@ abstract class KhataProDatabase : RoomDatabase() {
                     KhataProDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addCallback(seedCallback)
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                     .build()
                     .also { INSTANCE = it }
@@ -93,4 +179,5 @@ abstract class KhataProDatabase : RoomDatabase() {
         }
     }
 }
+
 

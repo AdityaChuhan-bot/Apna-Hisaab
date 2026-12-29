@@ -8,12 +8,14 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
 import com.example.data.local.entity.AuditLogEntity
+import com.example.data.local.entity.BusinessEntity
 import com.example.data.local.entity.CashbookEntryEntity
 import com.example.data.local.entity.CommunicationLogEntity
 import com.example.data.local.entity.InvoiceEntity
 import com.example.data.local.entity.InvoiceItemEntity
 import com.example.data.local.entity.PartyEntity
 import com.example.data.local.entity.ProductEntity
+import com.example.data.local.entity.RecurringEntryEntity
 import com.example.data.local.entity.StockMovementEntity
 import com.example.data.local.entity.TransactionEntity
 import kotlinx.coroutines.flow.Flow
@@ -111,6 +113,9 @@ interface PartyDao {
     @Query("UPDATE parties SET nextDueDate = :nextDueDate, updatedAt = :updatedAt WHERE id = :partyId")
     suspend fun updateNextDueDate(partyId: Long, nextDueDate: Long?, updatedAt: Long = System.currentTimeMillis())
 
+    @Query("UPDATE parties SET creditLimitPaise = :creditLimitPaise, updatedAt = :updatedAt WHERE id = :partyId")
+    suspend fun updateCreditLimit(partyId: Long, creditLimitPaise: Long, updatedAt: Long = System.currentTimeMillis())
+
     @Delete
     suspend fun deleteParty(party: PartyEntity)
 
@@ -200,6 +205,23 @@ interface TransactionDao {
 
     @Query("UPDATE transactions SET isDeleted = 0, deletedAt = NULL, updatedAt = :restoredAt WHERE id = :id")
     suspend fun restoreSoftDeleted(id: Long, restoredAt: Long = System.currentTimeMillis())
+
+    @Query(
+        """
+        SELECT t.*, p.name AS partyName, p.phone AS partyPhone, p.type AS partyType
+        FROM transactions t
+        INNER JOIN parties p ON t.partyId = p.id
+        WHERE t.isDeleted = 1
+        ORDER BY COALESCE(t.deletedAt, t.updatedAt) DESC
+        """
+    )
+    fun observeDeletedTransactions(): Flow<List<TransactionWithParty>>
+
+    @Query("DELETE FROM transactions WHERE id = :id")
+    suspend fun permanentlyDeleteById(id: Long)
+
+    @Query("DELETE FROM transactions WHERE isDeleted = 1")
+    suspend fun purgeAllDeletedTransactions()
 
     @Query("DELETE FROM transactions")
     suspend fun deleteAllTransactions()
@@ -354,7 +376,63 @@ interface CashbookDao {
     @Query("UPDATE cashbook_entries SET isDeleted = 0, updatedAt = :updatedAt WHERE id = :id")
     suspend fun restoreEntry(id: Long, updatedAt: Long = System.currentTimeMillis())
 
+    @Query("SELECT * FROM cashbook_entries WHERE isDeleted = 1 ORDER BY updatedAt DESC")
+    fun observeDeletedEntries(): Flow<List<CashbookEntryEntity>>
+
+    @Query("DELETE FROM cashbook_entries WHERE id = :id")
+    suspend fun permanentlyDeleteEntry(id: Long)
+
+    @Query("DELETE FROM cashbook_entries WHERE isDeleted = 1")
+    suspend fun purgeAllDeletedEntries()
+
     @Query("DELETE FROM cashbook_entries")
     suspend fun deleteAllEntries()
 }
 
+@Dao
+interface BusinessDao {
+    @Query("SELECT * FROM businesses ORDER BY isDefault DESC, id ASC")
+    fun observeAllBusinesses(): Flow<List<BusinessEntity>>
+
+    @Query("SELECT * FROM businesses ORDER BY isDefault DESC, id ASC")
+    suspend fun getAllBusinessesOnce(): List<BusinessEntity>
+
+    @Query("SELECT * FROM businesses WHERE id = :id LIMIT 1")
+    suspend fun getBusinessById(id: Long): BusinessEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBusiness(business: BusinessEntity): Long
+
+    @Update
+    suspend fun updateBusiness(business: BusinessEntity)
+
+    @Query("DELETE FROM businesses WHERE id = :id AND isDefault = 0")
+    suspend fun deleteNonDefaultBusiness(id: Long)
+
+    @Query("DELETE FROM businesses")
+    suspend fun deleteAllBusinesses()
+}
+
+@Dao
+interface RecurringEntryDao {
+    @Query("SELECT * FROM recurring_entries ORDER BY isActive DESC, nextDueMillis ASC")
+    fun observeAll(): Flow<List<RecurringEntryEntity>>
+
+    @Query("SELECT * FROM recurring_entries ORDER BY nextDueMillis ASC")
+    suspend fun getAllOnce(): List<RecurringEntryEntity>
+
+    @Query("SELECT * FROM recurring_entries WHERE id = :id LIMIT 1")
+    suspend fun getById(id: Long): RecurringEntryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(entry: RecurringEntryEntity): Long
+
+    @Update
+    suspend fun update(entry: RecurringEntryEntity)
+
+    @Query("DELETE FROM recurring_entries WHERE id = :id")
+    suspend fun deleteById(id: Long)
+
+    @Query("DELETE FROM recurring_entries")
+    suspend fun deleteAll()
+}

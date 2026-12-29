@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.room.withTransaction
 import com.example.data.local.KhataProDatabase
 import com.example.data.local.entity.AuditLogEntity
+import com.example.data.local.entity.BusinessEntity
 import com.example.data.local.entity.CashbookEntryEntity
 import com.example.data.local.entity.CashbookType
 import com.example.data.local.entity.CommunicationLogEntity
@@ -12,6 +13,9 @@ import com.example.data.local.entity.InvoiceEntity
 import com.example.data.local.entity.InvoiceItemEntity
 import com.example.data.local.entity.PartyEntity
 import com.example.data.local.entity.ProductEntity
+import com.example.data.local.entity.RecurringEntryEntity
+import com.example.data.local.entity.RecurringEntryKind
+import com.example.data.local.entity.RecurringFrequency
 import com.example.data.local.entity.StockMovementEntity
 import com.example.data.local.entity.TransactionEntity
 import com.example.data.local.entity.TransactionType
@@ -58,7 +62,7 @@ class BackupRestoreEngine(
 ) {
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 2
+        const val CURRENT_SCHEMA_VERSION = 3
         private const val AUTO_BACKUP_DIR = "auto_backups"
         private const val MANUAL_BACKUP_DIR = "backups"
         private const val MAX_AUTO_BACKUPS = 7
@@ -67,7 +71,8 @@ class BackupRestoreEngine(
     suspend fun buildFullBackupJson(): String {
         val (
             parties, transactions, auditLogs, commLogs,
-            invoices, invoiceItems, products, movements, cashbookEntries
+            invoices, invoiceItems, products, movements, cashbookEntries,
+            businesses, recurringEntries
         ) = db.withTransaction {
             listOf(
                 db.partyDao().getAllPartiesOnce(),
@@ -78,7 +83,9 @@ class BackupRestoreEngine(
                 db.invoiceDao().getAllInvoiceItemsOnce(),
                 db.inventoryDao().getAllProductsOnce(),
                 db.inventoryDao().getAllMovementsOnce(),
-                db.cashbookDao().getAllEntriesOnce()
+                db.cashbookDao().getAllEntriesOnce(),
+                db.businessDao().getAllBusinessesOnce(),
+                db.recurringEntryDao().getAllOnce()
             )
         }.let { snapshot ->
             @Suppress("UNCHECKED_CAST")
@@ -91,7 +98,9 @@ class BackupRestoreEngine(
                 invoiceItems = snapshot[5] as List<InvoiceItemEntity>,
                 products = snapshot[6] as List<ProductEntity>,
                 movements = snapshot[7] as List<StockMovementEntity>,
-                cashbookEntries = snapshot[8] as List<CashbookEntryEntity>
+                cashbookEntries = snapshot[8] as List<CashbookEntryEntity>,
+                businesses = snapshot[9] as List<BusinessEntity>,
+                recurringEntries = snapshot[10] as List<RecurringEntryEntity>
             )
         }
 
@@ -106,6 +115,8 @@ class BackupRestoreEngine(
                         put("isArchived", p.isArchived)
                         put("externalSourceId", p.externalSourceId ?: JSONObject.NULL)
                         put("nextDueDate", p.nextDueDate ?: JSONObject.NULL)
+                        put("businessId", p.businessId)
+                        put("creditLimitPaise", p.creditLimitPaise)
                         put("createdAt", p.createdAt); put("updatedAt", p.updatedAt)
                     })
                 }
@@ -153,6 +164,7 @@ class BackupRestoreEngine(
                         put("id", inv.id); put("invoiceNumber", inv.invoiceNumber)
                         put("partyId", inv.partyId ?: JSONObject.NULL); put("partyName", inv.partyName)
                         put("invoiceType", inv.invoiceType); put("isGst", inv.isGst)
+                        put("isInterState", inv.isInterState)
                         put("customerGstin", inv.customerGstin)
                         put("subtotalPaise", inv.subtotalPaise); put("discountPaise", inv.discountPaise)
                         put("taxPaise", inv.taxPaise); put("grandTotalPaise", inv.grandTotalPaise)
@@ -160,6 +172,7 @@ class BackupRestoreEngine(
                         put("notes", inv.notes); put("issueDate", inv.issueDate)
                         put("dueDate", inv.dueDate ?: JSONObject.NULL)
                         put("linkedTransactionId", inv.linkedTransactionId ?: JSONObject.NULL)
+                        put("businessId", inv.businessId)
                         put("createdAt", inv.createdAt); put("updatedAt", inv.updatedAt)
                     })
                 }
@@ -170,6 +183,7 @@ class BackupRestoreEngine(
                         put("id", item.id); put("invoiceId", item.invoiceId)
                         put("productId", item.productId ?: JSONObject.NULL)
                         put("description", item.description)
+                        put("hsnSacCode", item.hsnSacCode)
                         put("quantityMilliUnits", item.quantityMilliUnits)
                         put("unitPricePaise", item.unitPricePaise)
                         put("taxRateBps", item.taxRateBps); put("lineTotalPaise", item.lineTotalPaise)
@@ -184,6 +198,7 @@ class BackupRestoreEngine(
                         put("sellingPricePaise", p.sellingPricePaise)
                         put("availableQtyMilliUnits", p.availableQtyMilliUnits)
                         put("lowStockThresholdMilliUnits", p.lowStockThresholdMilliUnits)
+                        put("businessId", p.businessId)
                         put("createdAt", p.createdAt); put("updatedAt", p.updatedAt)
                     })
                 }
@@ -205,7 +220,31 @@ class BackupRestoreEngine(
                         put("id", c.id); put("type", c.type); put("amountPaise", c.amountPaise)
                         put("category", c.category); put("paymentMethod", c.paymentMethod)
                         put("description", c.description); put("timestamp", c.timestamp)
-                        put("isDeleted", c.isDeleted); put("createdAt", c.createdAt); put("updatedAt", c.updatedAt)
+                        put("isDeleted", c.isDeleted); put("businessId", c.businessId)
+                        put("createdAt", c.createdAt); put("updatedAt", c.updatedAt)
+                    })
+                }
+            })
+            put("businesses", JSONArray().apply {
+                businesses.forEach { b ->
+                    put(JSONObject().apply {
+                        put("id", b.id); put("name", b.name); put("ownerName", b.ownerName)
+                        put("phone", b.phone); put("address", b.address); put("gstin", b.gstin)
+                        put("upiId", b.upiId); put("isDefault", b.isDefault)
+                        put("createdAt", b.createdAt); put("updatedAt", b.updatedAt)
+                    })
+                }
+            })
+            put("recurring_entries", JSONArray().apply {
+                recurringEntries.forEach { r ->
+                    put(JSONObject().apply {
+                        put("id", r.id); put("businessId", r.businessId); put("title", r.title)
+                        put("entryKind", r.entryKind); put("partyId", r.partyId ?: JSONObject.NULL)
+                        put("type", r.type); put("amountPaise", r.amountPaise); put("category", r.category)
+                        put("paymentMethod", r.paymentMethod); put("description", r.description)
+                        put("frequency", r.frequency); put("nextDueMillis", r.nextDueMillis)
+                        put("lastLoggedMillis", r.lastLoggedMillis ?: JSONObject.NULL)
+                        put("isActive", r.isActive); put("createdAt", r.createdAt); put("updatedAt", r.updatedAt)
                     })
                 }
             })
@@ -340,6 +379,8 @@ class BackupRestoreEngine(
                             isArchived = o.optBoolean("isArchived", false),
                             externalSourceId = o.optNullableString("externalSourceId"),
                             nextDueDate = o.optNullableLong("nextDueDate"),
+                            businessId = o.optLong("businessId", 1L),
+                            creditLimitPaise = o.optLong("creditLimitPaise", 0L).coerceAtLeast(0L),
                             createdAt = o.optLong("createdAt", now),
                             updatedAt = o.optLong("updatedAt", now)
                         )
@@ -392,6 +433,7 @@ class BackupRestoreEngine(
                             sellingPricePaise = o.optLong("sellingPricePaise", 0L).coerceAtLeast(0L),
                             availableQtyMilliUnits = o.optLong("availableQtyMilliUnits", 0L).coerceAtLeast(0L),
                             lowStockThresholdMilliUnits = o.optLong("lowStockThresholdMilliUnits", 5000L).coerceAtLeast(0L),
+                            businessId = o.optLong("businessId", 1L),
                             createdAt = o.optLong("createdAt", now),
                             updatedAt = o.optLong("updatedAt", now)
                         )
@@ -431,6 +473,7 @@ class BackupRestoreEngine(
                             partyId = rawPartyId, partyName = o.getString("partyName"),
                             invoiceType = o.optString("invoiceType", "CREDIT_BILL"),
                             isGst = o.optBoolean("isGst", false),
+                            isInterState = o.optBoolean("isInterState", false),
                             customerGstin = o.optString("customerGstin", ""),
                             subtotalPaise = o.optLong("subtotalPaise", 0L),
                             discountPaise = o.optLong("discountPaise", 0L),
@@ -442,6 +485,7 @@ class BackupRestoreEngine(
                             issueDate = o.optLong("issueDate", now),
                             dueDate = o.optNullableLong("dueDate"),
                             linkedTransactionId = o.optNullableLong("linkedTransactionId"),
+                            businessId = o.optLong("businessId", 1L),
                             createdAt = o.optLong("createdAt", now),
                             updatedAt = o.optLong("updatedAt", now)
                         )
@@ -461,6 +505,7 @@ class BackupRestoreEngine(
                             id = o.getLong("id"), invoiceId = invId,
                             productId = o.optNullableLong("productId")?.takeIf { it in validProductIds },
                             description = o.getString("description"),
+                            hsnSacCode = o.optString("hsnSacCode", ""),
                             quantityMilliUnits = o.optLong("quantityMilliUnits", 1000L),
                             unitPricePaise = o.optLong("unitPricePaise", 0L),
                             taxRateBps = o.optInt("taxRateBps", 0),
@@ -521,6 +566,60 @@ class BackupRestoreEngine(
                             description = o.optString("description", ""),
                             timestamp = o.optLong("timestamp", now),
                             isDeleted = o.optBoolean("isDeleted", false),
+                            businessId = o.optLong("businessId", 1L),
+                            createdAt = o.optLong("createdAt", now),
+                            updatedAt = o.optLong("updatedAt", now)
+                        )
+                    )
+                }
+            }
+
+            val parsedBusinesses = mutableListOf<BusinessEntity>()
+            dataObj.optJSONArray("businesses")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    parsedBusinesses.add(
+                        BusinessEntity(
+                            id = o.getLong("id"),
+                            name = o.optString("name", "My Business").ifBlank { "My Business" },
+                            ownerName = o.optString("ownerName", ""),
+                            phone = o.optString("phone", ""),
+                            address = o.optString("address", ""),
+                            gstin = o.optString("gstin", ""),
+                            upiId = o.optString("upiId", ""),
+                            isDefault = o.optBoolean("isDefault", false),
+                            createdAt = o.optLong("createdAt", now),
+                            updatedAt = o.optLong("updatedAt", now)
+                        )
+                    )
+                }
+            }
+            if (parsedBusinesses.isEmpty()) {
+                parsedBusinesses.add(BusinessEntity(id = 1L, name = "My Business", isDefault = true, createdAt = now, updatedAt = now))
+            }
+
+            val parsedRecurring = mutableListOf<RecurringEntryEntity>()
+            dataObj.optJSONArray("recurring_entries")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    val amt = o.optLong("amountPaise", 0L)
+                    if (amt <= 0L) continue
+                    parsedRecurring.add(
+                        RecurringEntryEntity(
+                            id = o.getLong("id"),
+                            businessId = o.optLong("businessId", 1L),
+                            title = o.optString("title", "Recurring Entry"),
+                            entryKind = o.optString("entryKind", RecurringEntryKind.CASHBOOK.name),
+                            partyId = o.optNullableLong("partyId")?.takeIf { it in validPartyIds },
+                            type = o.optString("type", CashbookType.CASH_OUT.name),
+                            amountPaise = amt,
+                            category = o.optString("category", "General"),
+                            paymentMethod = o.optString("paymentMethod", "CASH"),
+                            description = o.optString("description", ""),
+                            frequency = o.optString("frequency", RecurringFrequency.MONTHLY.name),
+                            nextDueMillis = o.optLong("nextDueMillis", now),
+                            lastLoggedMillis = o.optNullableLong("lastLoggedMillis"),
+                            isActive = o.optBoolean("isActive", true),
                             createdAt = o.optLong("createdAt", now),
                             updatedAt = o.optLong("updatedAt", now)
                         )
@@ -536,8 +635,11 @@ class BackupRestoreEngine(
                 db.communicationLogDao().deleteAllLogs()
                 db.auditLogDao().deleteAllLogs()
                 db.cashbookDao().deleteAllEntries()
+                db.recurringEntryDao().deleteAll()
                 db.partyDao().deleteAllParties()
+                db.businessDao().deleteAllBusinesses()
 
+                parsedBusinesses.forEach { db.businessDao().insertBusiness(it) }
                 parsedParties.forEach { db.partyDao().insertParty(it) }
                 parsedTxns.forEach { db.transactionDao().insertTransaction(it) }
                 parsedProducts.forEach { db.inventoryDao().insertProduct(it) }
@@ -547,6 +649,7 @@ class BackupRestoreEngine(
                 parsedCommLogs.forEach { db.communicationLogDao().insertLog(it) }
                 parsedAuditLogs.forEach { db.auditLogDao().insertLog(it) }
                 parsedCashbook.forEach { db.cashbookDao().insertEntry(it) }
+                parsedRecurring.forEach { db.recurringEntryDao().insert(it) }
 
                 db.auditLogDao().insertLog(
                     AuditLogEntity(
@@ -636,6 +739,52 @@ class BackupRestoreEngine(
         return file
     }
 
+    suspend fun exportGstSummaryToCsvFile(
+        fromMillis: Long? = null,
+        toMillis: Long? = null
+    ): File {
+        val invoices = db.invoiceDao().getAllInvoicesOnce()
+            .filter { it.isGst }
+            .filter { (fromMillis == null || it.issueDate >= fromMillis) && (toMillis == null || it.issueDate <= toMillis) }
+            .sortedBy { it.issueDate }
+        val itemsByInvoice = db.invoiceDao().getAllInvoiceItemsOnce().groupBy { it.invoiceId }
+
+        val sb = StringBuilder()
+        sb.appendLine("Invoice No,Date,Customer,Customer GSTIN,Supply Type,HSN/SAC,Taxable Value (INR),CGST (INR),SGST (INR),IGST (INR),Total Tax (INR),Discount (INR),Grand Total (INR),Status")
+        for (inv in invoices) {
+            val hsnSummary = itemsByInvoice[inv.id]
+                .orEmpty()
+                .mapNotNull { it.hsnSacCode.trim().takeIf(String::isNotBlank) }
+                .distinct()
+                .joinToString(" | ")
+            val cgstPaise = if (inv.isInterState) 0L else inv.taxPaise / 2L
+            val sgstPaise = if (inv.isInterState) 0L else inv.taxPaise - cgstPaise
+            val igstPaise = if (inv.isInterState) inv.taxPaise else 0L
+            sb.appendLine(
+                listOf(
+                    inv.invoiceNumber,
+                    DateUtils.formatShortDate(inv.issueDate),
+                    inv.partyName,
+                    inv.customerGstin,
+                    if (inv.isInterState) "Inter-State (IGST)" else "Intra-State (CGST+SGST)",
+                    hsnSummary,
+                    MoneyUtils.paiseToPlainRupees(inv.subtotalPaise),
+                    MoneyUtils.paiseToPlainRupees(cgstPaise),
+                    MoneyUtils.paiseToPlainRupees(sgstPaise),
+                    MoneyUtils.paiseToPlainRupees(igstPaise),
+                    MoneyUtils.paiseToPlainRupees(inv.taxPaise),
+                    MoneyUtils.paiseToPlainRupees(inv.discountPaise),
+                    MoneyUtils.paiseToPlainRupees(inv.grandTotalPaise),
+                    inv.status
+                ).joinToString(",") { csvEscape(it) }
+            )
+        }
+        val dir = File(context.cacheDir, "exports").apply { mkdirs() }
+        val file = File(dir, "ApnaHisaab_GST_Summary_${DateUtils.formatFileTimestamp()}.csv")
+        file.writeText(sb.toString(), Charsets.UTF_8)
+        return file
+    }
+
     private fun csvEscape(value: String): String {
         val clean = value.replace("\r", " ").replace("\n", " ")
         // Prevent CSV spreadsheet formula execution when opened in Excel / Google Sheets
@@ -660,7 +809,9 @@ class BackupRestoreEngine(
         val invoiceItems: List<InvoiceItemEntity>,
         val products: List<ProductEntity>,
         val movements: List<StockMovementEntity>,
-        val cashbookEntries: List<CashbookEntryEntity>
+        val cashbookEntries: List<CashbookEntryEntity>,
+        val businesses: List<BusinessEntity>,
+        val recurringEntries: List<RecurringEntryEntity>
     )
 
     private fun JSONObject.optNullableString(key: String): String? =

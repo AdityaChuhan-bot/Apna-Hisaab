@@ -28,16 +28,21 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Sms
 import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -117,6 +122,15 @@ fun SettingsScreen(
     onSetAutoWhatsAppOnPaymentEnabled: (Boolean) -> Unit = {},
     onOpenReports: () -> Unit = {},
     onOpenCashbook: () -> Unit = {},
+    onOpenBusinessBooks: () -> Unit = {},
+    onOpenRecurringEntries: () -> Unit = {},
+    onOpenRecycleBin: () -> Unit = {},
+    recycleBinCount: Int = 0,
+    recurringDueCount: Int = 0,
+    businessBooksCount: Int = 1,
+    onSetAutoLockTimeoutSeconds: (Int) -> Unit = {},
+    onSetHideInRecentsEnabled: (Boolean) -> Unit = {},
+    onSetThermalPrinterWidthMm: (Int) -> Unit = {},
     onOpenAdvancedSettings: () -> Unit = {},
     isUpdateAvailable: Boolean = false,
     installedVersionName: String = BuildConfig.VERSION_NAME,
@@ -265,6 +279,41 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f).testTag("settings_cashbook_card")
                         )
                     }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(KhataTokens.ItemSpacing)
+                    ) {
+                        HubToolCard(
+                            icon = Icons.Outlined.Repeat,
+                            title = "Recurring",
+                            subtitle = if (recurringDueCount > 0) "$recurringDueCount due now" else "Rent & salary",
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenRecurringEntries()
+                            },
+                            modifier = Modifier.weight(1f).testTag("settings_recurring_card")
+                        )
+                        HubToolCard(
+                            icon = Icons.Outlined.DeleteOutline,
+                            title = "Recycle Bin",
+                            subtitle = if (recycleBinCount > 0) "$recycleBinCount deleted" else "Restore items",
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenRecycleBin()
+                            },
+                            modifier = Modifier.weight(1f).testTag("settings_recycle_bin_card")
+                        )
+                    }
+                    HubToolCard(
+                        icon = Icons.Outlined.Storefront,
+                        title = "Business Books",
+                        subtitle = if (businessBooksCount > 1) "$businessBooksCount profiles • Switch active book" else "Add another shop or personal ledger",
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onOpenBusinessBooks()
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("settings_business_books_card")
+                    )
                 }
             }
 
@@ -724,13 +773,34 @@ fun SettingsScreen(
                             Spacer(Modifier.height(KhataTokens.SpacingMd))
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                             Spacer(Modifier.height(KhataTokens.SpacingSm))
+                            Text("Auto-Lock Timeout", style = MaterialTheme.typography.titleSmall)
+                            Spacer(Modifier.height(KhataTokens.SpacingXs))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm),
+                                verticalArrangement = Arrangement.spacedBy(KhataTokens.SpacingXs)
+                            ) {
+                                listOf(
+                                    0 to "Immediate",
+                                    60 to "1 min",
+                                    300 to "5 min",
+                                    900 to "15 min"
+                                ).forEach { (secs, label) ->
+                                    FilterChip(
+                                        selected = settings.autoLockTimeoutSeconds == secs,
+                                        onClick = { onSetAutoLockTimeoutSeconds(secs) },
+                                        label = { Text(label) },
+                                        modifier = Modifier.testTag("autolock_chip_$secs")
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(KhataTokens.SpacingSm))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "App locks automatically when you leave",
+                                    text = "App locks automatically after timeout",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.weight(1f)
@@ -743,6 +813,69 @@ fun SettingsScreen(
                                     modifier = Modifier.testTag("settings_lock_now_button")
                                 ) {
                                     Text("Lock Now")
+                                }
+                            }
+                        }
+
+                        Spacer(Modifier.height(KhataTokens.SpacingMd))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(Modifier.height(KhataTokens.SpacingMd))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f).padding(end = KhataTokens.SpacingSm)
+                            ) {
+                                Icon(
+                                    Icons.Outlined.VisibilityOff,
+                                    contentDescription = "Hide app preview in recents",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(Modifier.width(KhataTokens.ItemSpacing))
+                                Column {
+                                    Text("Hide Preview in Recents", style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        "Blocks screenshots & obscures balances in the app switcher",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            GlassSwitch(
+                                checked = settings.hideInRecentsEnabled,
+                                onCheckedChange = onSetHideInRecentsEnabled,
+                                modifier = Modifier.testTag("settings_hide_recents_switch")
+                            )
+                        }
+
+                        Spacer(Modifier.height(KhataTokens.SpacingMd))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Spacer(Modifier.height(KhataTokens.SpacingMd))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Outlined.Print,
+                                    contentDescription = "Thermal printer width",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                                Spacer(Modifier.width(KhataTokens.ItemSpacing))
+                                Text("Thermal Receipt", style = MaterialTheme.typography.titleSmall)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm)) {
+                                listOf(58, 80).forEach { width ->
+                                    FilterChip(
+                                        selected = settings.thermalPrinterWidthMm == width,
+                                        onClick = { onSetThermalPrinterWidthMm(width) },
+                                        label = { Text("${width}mm") },
+                                        modifier = Modifier.testTag("thermal_width_$width")
+                                    )
                                 }
                             }
                         }

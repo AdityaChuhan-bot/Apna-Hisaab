@@ -342,19 +342,24 @@ class PdfReportGenerator(private val context: Context) {
 
         val rightRegular = Paint(regularPaint).apply { textAlign = Paint.Align.RIGHT }
         items.forEachIndexed { idx, item ->
+            val hasHsn = invoice.isGst && item.hsnSacCode.isNotBlank()
+            val rowH = if (hasHsn) 30f else 22f
             if (idx % 2 == 1) {
                 fillPaint.color = tintFill
-                canvas.drawRect(MARGIN, y, PAGE_WIDTH - MARGIN, y + 22f, fillPaint)
+                canvas.drawRect(MARGIN, y, PAGE_WIDTH - MARGIN, y + rowH, fillPaint)
             }
-            canvas.drawText("${idx + 1}. ${item.description}".take(42), MARGIN + 6f, y + 15f, regularPaint)
-            canvas.drawText(MoneyUtils.formatMilliUnits(item.quantityMilliUnits), MARGIN + 290f, y + 15f, rightRegular)
-            canvas.drawText(MoneyUtils.formatRupees(item.unitPricePaise, showZeroPaise = true), MARGIN + 370f, y + 15f, rightRegular)
+            canvas.drawText("${idx + 1}. ${item.description}".take(42), MARGIN + 6f, y + 14f, regularPaint)
+            if (hasHsn) {
+                canvas.drawText("HSN/SAC: ${item.hsnSacCode}", MARGIN + 18f, y + 25f, mutedPaint)
+            }
+            canvas.drawText(MoneyUtils.formatMilliUnits(item.quantityMilliUnits), MARGIN + 290f, y + 14f, rightRegular)
+            canvas.drawText(MoneyUtils.formatRupees(item.unitPricePaise, showZeroPaise = true), MARGIN + 370f, y + 14f, rightRegular)
             if (invoice.isGst) {
-                canvas.drawText(MoneyUtils.formatBpsAsPercent(item.taxRateBps), MARGIN + 430f, y + 15f, rightRegular)
+                canvas.drawText(MoneyUtils.formatBpsAsPercent(item.taxRateBps), MARGIN + 430f, y + 14f, rightRegular)
             }
-            canvas.drawText(MoneyUtils.formatRupees(item.lineTotalPaise, showZeroPaise = true), PAGE_WIDTH - MARGIN - 6f, y + 15f, rightRegular)
-            canvas.drawLine(MARGIN, y + 22f, PAGE_WIDTH - MARGIN, y + 22f, linePaint)
-            y += 22f
+            canvas.drawText(MoneyUtils.formatRupees(item.lineTotalPaise, showZeroPaise = true), PAGE_WIDTH - MARGIN - 6f, y + 14f, rightRegular)
+            canvas.drawLine(MARGIN, y + rowH, PAGE_WIDTH - MARGIN, y + rowH, linePaint)
+            y += rowH
         }
 
         y += 18f
@@ -369,7 +374,14 @@ class PdfReportGenerator(private val context: Context) {
 
         drawSummaryRow("Subtotal", MoneyUtils.formatRupees(invoice.subtotalPaise, showZeroPaise = true))
         if (invoice.isGst && invoice.taxPaise > 0L) {
-            drawSummaryRow("Total GST", MoneyUtils.formatRupees(invoice.taxPaise, showZeroPaise = true))
+            if (invoice.isInterState) {
+                drawSummaryRow("IGST (Inter-state)", MoneyUtils.formatRupees(invoice.taxPaise, showZeroPaise = true))
+            } else {
+                val cgst = invoice.taxPaise / 2L
+                val sgst = invoice.taxPaise - cgst
+                drawSummaryRow("CGST", MoneyUtils.formatRupees(cgst, showZeroPaise = true))
+                drawSummaryRow("SGST", MoneyUtils.formatRupees(sgst, showZeroPaise = true))
+            }
         }
         if (invoice.discountPaise > 0L) {
             drawSummaryRow("Discount", "-${MoneyUtils.formatRupees(invoice.discountPaise, showZeroPaise = true)}")
