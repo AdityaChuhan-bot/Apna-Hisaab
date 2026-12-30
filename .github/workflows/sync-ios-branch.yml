@@ -1,0 +1,60 @@
+name: Sync iOS project to ios-app branch
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ios/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-ios-branch
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main (AI Studio source)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-source
+      - name: Checkout iOS target branch
+        uses: actions/checkout@v4
+        with:
+          ref: ios-app
+          path: ios-target
+          fetch-depth: 0
+          token: ${{ github.token }}
+      - name: Sync native iOS project
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ios-target/ios
+          rsync -a --delete main-source/ios/ ios-target/ios/
+      - name: Commit and push changes
+        id: sync
+        working-directory: ios-target
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- ios; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "iOS project is already synchronized."
+            exit 0
+          fi
+          git add ios
+          git commit -m "Sync iOS project from main"
+          git push origin ios-app
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+      - name: Trigger iOS build and tests
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run ios-build.yml --repo "$GITHUB_REPOSITORY" --ref ios-app
