@@ -43,6 +43,7 @@ import com.example.util.CryptoUtils
 import com.example.util.UpiAndQrUtils
 import com.example.util.ValidationUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +52,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -95,25 +99,44 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
         .onEach { _settingsLoaded.value = true }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppSettings())
 
-    val dashboard: StateFlow<DashboardSummary> = repository.observeDashboardSummary()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val activeBusinessIdFlow: Flow<Long> = settings
+        .map { it.activeBusinessId }
+        .distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val dashboard: StateFlow<DashboardSummary> = activeBusinessIdFlow
+        .flatMapLatest { bid -> repository.observeDashboardSummary(bid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), DashboardSummary())
 
-    val activeParties: StateFlow<List<PartyWithSummary>> = repository.observeActiveParties()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val activeParties: StateFlow<List<PartyWithSummary>> = activeBusinessIdFlow
+        .flatMapLatest { bid -> repository.observeActiveParties(bid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val archivedParties: StateFlow<List<PartyWithSummary>> = repository.observeArchivedParties()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val archivedParties: StateFlow<List<PartyWithSummary>> = activeBusinessIdFlow
+        .flatMapLatest { bid -> repository.observeArchivedParties(bid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val allTransactions: StateFlow<List<TransactionWithParty>> = repository.observeAllTransactions()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val allTransactions: StateFlow<List<TransactionWithParty>> = activeBusinessIdFlow
+        .flatMapLatest { bid -> repository.observeAllTransactions(bid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val allInvoices: StateFlow<List<InvoiceEntity>> = repository.observeAllInvoices()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val allInvoices: StateFlow<List<InvoiceEntity>> = activeBusinessIdFlow
+        .flatMapLatest { bid -> repository.observeAllInvoices(bid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val allProducts: StateFlow<List<ProductEntity>> = repository.observeAllProducts()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val allProducts: StateFlow<List<ProductEntity>> = activeBusinessIdFlow
+        .flatMapLatest { bid -> repository.observeAllProducts(bid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val lowStockProducts: StateFlow<List<ProductEntity>> = repository.observeLowStockProducts()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val lowStockProducts: StateFlow<List<ProductEntity>> = activeBusinessIdFlow
+        .flatMapLatest { bid -> repository.observeLowStockProducts(bid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val recentAuditLogs: StateFlow<List<AuditLogEntity>> = repository.observeRecentAuditLogs()
@@ -122,22 +145,32 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
     val communicationLogs: StateFlow<List<CommunicationLogEntity>> = repository.observeCommunicationLogs()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val recentStockMovements: StateFlow<List<StockMovementEntity>> = repository.observeRecentStockMovements()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val recentStockMovements: StateFlow<List<StockMovementEntity>> = activeBusinessIdFlow
+        .flatMapLatest { bid -> repository.observeRecentStockMovements(bid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val cashbookEntries: StateFlow<List<CashbookEntryEntity>> = repository.observeCashbookEntries()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val cashbookEntries: StateFlow<List<CashbookEntryEntity>> = activeBusinessIdFlow
+        .flatMapLatest { bid -> repository.observeCashbookEntries(bid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val deletedTransactions: StateFlow<List<TransactionWithParty>> = repository.observeDeletedTransactions()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val deletedTransactions: StateFlow<List<TransactionWithParty>> = activeBusinessIdFlow
+        .flatMapLatest { bid -> repository.observeDeletedTransactions(bid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val deletedCashbookEntries: StateFlow<List<CashbookEntryEntity>> = repository.observeDeletedCashbookEntries()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val deletedCashbookEntries: StateFlow<List<CashbookEntryEntity>> = activeBusinessIdFlow
+        .flatMapLatest { bid -> repository.observeDeletedCashbookEntries(bid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val businesses: StateFlow<List<BusinessEntity>> = repository.observeBusinesses()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val recurringEntries: StateFlow<List<RecurringEntryEntity>> = repository.observeRecurringEntries()
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val recurringEntries: StateFlow<List<RecurringEntryEntity>> = activeBusinessIdFlow
+        .flatMapLatest { bid -> repository.observeRecurringEntries(bid) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _uiMessage = MutableSharedFlow<String>(extraBufferCapacity = 4)
@@ -192,7 +225,8 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
         onError: (String) -> Unit = {}
     ) {
         viewModelScope.launch {
-            runCatching { repository.saveParty(party) }
+            val scopedParty = if (party.id == 0L) party.copy(businessId = settings.value.activeBusinessId) else party
+            runCatching { repository.saveParty(scopedParty) }
                 .onSuccess { id ->
                     emitMessage(if (party.id == 0L) "Added ${party.name.trim()}" else "Updated ${party.name.trim()}")
                     onSaved(id)
@@ -338,7 +372,13 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
     // INVOICES & INVENTORY
     // -------------------------------------------------------------------------
 
-    suspend fun generateNextInvoiceNumber(): String = repository.generateNextInvoiceNumber()
+    suspend fun generateNextInvoiceNumber(): String {
+        val s = settings.value
+        return repository.generateNextInvoiceNumber(
+            prefixBase = s.invoicePrefix,
+            resetByFinancialYear = s.invoiceResetByFinancialYear
+        )
+    }
 
     suspend fun getInvoiceWithItems(invoiceId: Long): InvoiceWithItems? =
         repository.getInvoiceWithItems(invoiceId)
@@ -353,7 +393,8 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
         if (!isSavingInvoice.compareAndSet(false, true)) return
         viewModelScope.launch {
             try {
-                runCatching { repository.saveInvoice(invoice, items, linkToLedger) }
+                val scopedInvoice = if (invoice.id == 0L) invoice.copy(businessId = settings.value.activeBusinessId) else invoice
+                runCatching { repository.saveInvoice(scopedInvoice, items, linkToLedger) }
                     .onSuccess { id ->
                         emitMessage("Invoice ${invoice.invoiceNumber.trim()} saved")
                         onSaved(id)
@@ -377,13 +418,48 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun recordInvoicePayment(
+        invoiceId: Long,
+        amountPaise: Long,
+        paymentMethod: PaymentMethod,
+        note: String = "",
+        onDone: () -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            runCatching { repository.recordInvoicePayment(invoiceId, amountPaise, paymentMethod, note) }
+                .onSuccess { updated ->
+                    refreshHomeWidget()
+                    emitMessage("Payment recorded (${updated.status})")
+                    onDone()
+                }
+                .onFailure { emitMessage(it.message ?: "Failed to record payment") }
+        }
+    }
+
+    fun createCreditNoteFromInvoice(
+        sourceInvoiceId: Long,
+        reasonNote: String = "",
+        onCreated: (Long) -> Unit = {}
+    ) {
+        viewModelScope.launch {
+            runCatching { repository.createCreditNoteFromInvoice(sourceInvoiceId, reasonNote) }
+                .onSuccess { cnId ->
+                    refreshHomeWidget()
+                    emitMessage("Credit note issued & stock returned")
+                    onCreated(cnId)
+                }
+                .onFailure { emitMessage(it.message ?: "Failed to issue credit note") }
+        }
+    }
+
     fun saveProduct(
         product: ProductEntity,
         onSaved: () -> Unit = {},
         onError: (String) -> Unit = {}
     ) {
         viewModelScope.launch {
-            runCatching { repository.saveProduct(product) }
+            val scopedProduct = if (product.id == 0L) product.copy(businessId = settings.value.activeBusinessId) else product
+            runCatching { repository.saveProduct(scopedProduct) }
                 .onSuccess {
                     emitMessage("Product '${product.name.trim()}' saved")
                     onSaved()
@@ -437,7 +513,8 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
         onError: (String) -> Unit = {}
     ) {
         viewModelScope.launch {
-            runCatching { repository.saveCashbookEntry(entry) }
+            val scopedEntry = if (entry.id == 0L) entry.copy(businessId = settings.value.activeBusinessId) else entry
+            runCatching { repository.saveCashbookEntry(scopedEntry) }
                 .onSuccess {
                     emitMessage(if (entry.id == 0L) "Cashbook entry saved" else "Cashbook entry updated")
                     onSaved()
@@ -581,6 +658,7 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
                     backupEngine.createLocalBackupFile(isAuto = false, passphrase = passphrase)
                 }
             }.onSuccess { file ->
+                settingsStore.recordAutoBackupTimestamp(System.currentTimeMillis())
                 refreshLocalBackups()
                 emitMessage("Local backup created: ${file.name}")
                 onCreated(file)
@@ -988,9 +1066,58 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun snoozePartyReminder(partyId: Long, days: Int) {
+        viewModelScope.launch {
+            val until = if (days <= 0) null else System.currentTimeMillis() + days * 86_400_000L
+            runCatching { repository.updatePartyReminderSnooze(partyId, until) }
+                .onSuccess {
+                    emitMessage(if (days <= 0) "Reminder snooze cleared" else "Reminder snoozed for $days day(s)")
+                }
+                .onFailure { emitMessage(it.message ?: "Failed to snooze reminder") }
+        }
+    }
+
+    fun updatePartyPromisedPayDate(partyId: Long, promisedDateMillis: Long?) {
+        viewModelScope.launch {
+            runCatching { repository.updatePartyPromisedPayDate(partyId, promisedDateMillis) }
+                .onSuccess {
+                    emitMessage(if (promisedDateMillis != null) "Promise-to-pay date saved" else "Promise-to-pay date cleared")
+                }
+                .onFailure { emitMessage(it.message ?: "Failed to save promise date") }
+        }
+    }
+
+    fun updateInvoiceBranding(
+        bankDetails: String,
+        terms: String,
+        prefix: String,
+        resetByFinancialYear: Boolean
+    ) {
+        viewModelScope.launch {
+            runCatching { settingsStore.updateInvoiceBranding(bankDetails, terms, prefix, resetByFinancialYear) }
+                .onSuccess { emitMessage("Invoice branding & numbering saved") }
+                .onFailure { emitMessage(it.message ?: "Failed to save invoice settings") }
+        }
+    }
+
+    fun setBusinessLogoPath(path: String) {
+        viewModelScope.launch {
+            runCatching { settingsStore.setBusinessLogoPath(path) }
+                .onSuccess { emitMessage(if (path.isBlank()) "Business logo removed" else "Business logo saved") }
+        }
+    }
+
+    fun setSignatureImagePath(path: String) {
+        viewModelScope.launch {
+            runCatching { settingsStore.setSignatureImagePath(path) }
+                .onSuccess { emitMessage(if (path.isBlank()) "Signature removed" else "Signature image saved") }
+        }
+    }
+
     fun saveRecurringEntry(entry: RecurringEntryEntity) {
         viewModelScope.launch {
-            runCatching { repository.saveRecurringEntry(entry) }
+            val scoped = if (entry.id == 0L) entry.copy(businessId = settings.value.activeBusinessId) else entry
+            runCatching { repository.saveRecurringEntry(scoped) }
                 .onSuccess { emitMessage("Recurring entry saved") }
                 .onFailure { emitMessage(it.message ?: "Failed to save recurring entry") }
         }

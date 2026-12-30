@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.TableView
+import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -65,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.data.backup.BackupRestoreEngine
 import com.example.data.backup.BackupVerificationResult
 import com.example.data.backup.LocalBackupSnapshot
 import com.example.data.backup.RestoreResult
@@ -375,6 +377,50 @@ fun AdvancedSettingsScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(8.dp))
+                    if (BackupRestoreEngine.isBackupStale(settings.lastAutoBackupMillis)) {
+                        GlassCard(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 10.dp)
+                                .testTag("stale_backup_nudge_card")
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.WarningAmber,
+                                    contentDescription = strings.backupStaleTitle,
+                                    tint = khataColors.warning,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = strings.backupStaleTitle,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = khataColors.warning
+                                    )
+                                    Text(
+                                        text = if (settings.lastAutoBackupMillis > 0L) {
+                                            val days = ((System.currentTimeMillis() - settings.lastAutoBackupMillis) / 86_400_000L).coerceAtLeast(1L)
+                                            "Last backup was $days days ago • ${strings.backupStaleSubtitle}"
+                                        } else {
+                                            strings.backupStaleSubtitle
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                TextButton(
+                                    onClick = { showCreateBackupDialog = true },
+                                    modifier = Modifier.testTag("stale_backup_now_button")
+                                ) {
+                                    Text(strings.backupNow)
+                                }
+                            }
+                        }
+                    }
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

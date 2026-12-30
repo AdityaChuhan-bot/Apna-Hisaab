@@ -88,6 +88,8 @@ data class PartyEntity(
     val nextDueDate: Long? = null,
     val businessId: Long = 1L,
     val creditLimitPaise: Long = 0L,
+    val reminderSnoozedUntilMillis: Long? = null,
+    val promisedPayDateMillis: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )
@@ -211,6 +213,8 @@ data class InvoiceEntity(
     val dueDate: Long? = null,
     val linkedTransactionId: Long? = null,
     val businessId: Long = 1L,
+    val isCreditNote: Boolean = false,
+    val referenceInvoiceNumber: String = "",
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 )

@@ -2,9 +2,12 @@ package com.example.ui.screens
 
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,12 +31,15 @@ import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Animation
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Business
+import androidx.compose.material.icons.outlined.DateRange
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.Receipt
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Sms
@@ -67,6 +73,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -74,7 +81,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.BuildConfig
+import com.example.util.AttachmentStorage
+import java.io.File
 import com.example.data.local.AnimationSpeed
 import com.example.data.local.AnimationStyle
 import com.example.data.local.AppSettings
@@ -122,9 +132,13 @@ fun SettingsScreen(
     onSetAutoWhatsAppOnPaymentEnabled: (Boolean) -> Unit = {},
     onOpenReports: () -> Unit = {},
     onOpenCashbook: () -> Unit = {},
+    onOpenDayBook: () -> Unit = {},
     onOpenBusinessBooks: () -> Unit = {},
     onOpenRecurringEntries: () -> Unit = {},
     onOpenRecycleBin: () -> Unit = {},
+    onUpdateInvoiceBranding: (bankDetails: String, terms: String, prefix: String, resetByFinancialYear: Boolean) -> Unit = { _, _, _, _ -> },
+    onSetBusinessLogoPath: (String) -> Unit = {},
+    onSetSignatureImagePath: (String) -> Unit = {},
     recycleBinCount: Int = 0,
     recurringDueCount: Int = 0,
     businessBooksCount: Int = 1,
@@ -146,6 +160,7 @@ fun SettingsScreen(
     val bottomBarScrollConnection = LocalBottomBarScrollConnection.current
 
     var showProfileDialog by remember { mutableStateOf(false) }
+    var showBrandingDialog by remember { mutableStateOf(false) }
     var showPinDialog by remember { mutableStateOf(false) }
     var showDisablePinConfirm by remember { mutableStateOf(false) }
     var activeBiometricPrompt by remember { mutableStateOf<BiometricPrompt?>(null) }
@@ -242,6 +257,23 @@ fun SettingsScreen(
                     ) {
                         Text("Edit Business Profile & UPI ID")
                     }
+                    Spacer(Modifier.height(KhataTokens.SpacingSm))
+                    GlassButton(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            showBrandingDialog = true
+                        },
+                        variant = GlassButtonVariant.OUTLINE,
+                        containerColor = Color.White.copy(alpha = 0.10f),
+                        contentColor = khataColors.onHero,
+                        borderColor = khataColors.heroBorder,
+                        leadingIcon = Icons.Outlined.Receipt,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("settings_invoice_branding_button")
+                    ) {
+                        Text(strings.invoiceBranding)
+                    }
                 }
             }
 
@@ -304,16 +336,31 @@ fun SettingsScreen(
                             modifier = Modifier.weight(1f).testTag("settings_recycle_bin_card")
                         )
                     }
-                    HubToolCard(
-                        icon = Icons.Outlined.Storefront,
-                        title = "Business Books",
-                        subtitle = if (businessBooksCount > 1) "$businessBooksCount profiles • Switch active book" else "Add another shop or personal ledger",
-                        onClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onOpenBusinessBooks()
-                        },
-                        modifier = Modifier.fillMaxWidth().testTag("settings_business_books_card")
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(KhataTokens.ItemSpacing)
+                    ) {
+                        HubToolCard(
+                            icon = Icons.Outlined.Storefront,
+                            title = strings.businessBooks,
+                            subtitle = if (businessBooksCount > 1) "$businessBooksCount books" else "Switch shop",
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenBusinessBooks()
+                            },
+                            modifier = Modifier.weight(1f).testTag("settings_business_books_card")
+                        )
+                        HubToolCard(
+                            icon = Icons.Outlined.DateRange,
+                            title = strings.dayBook,
+                            subtitle = strings.profitAndLoss,
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onOpenDayBook()
+                            },
+                            modifier = Modifier.weight(1f).testTag("settings_day_book_card")
+                        )
+                    }
                 }
             }
 
@@ -1184,6 +1231,188 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showPinDialog = false }) { Text(strings.cancel) }
+            }
+        )
+    }
+
+    // Invoice Branding & Numbering Dialog (Logo, Signature, Bank Details, Terms, Prefix, FY Reset)
+    if (showBrandingDialog) {
+        var prefix by remember { mutableStateOf(settings.invoicePrefix.ifBlank { "INV" }) }
+        var resetFy by remember { mutableStateOf(settings.invoiceResetByFinancialYear) }
+        var bankDetails by remember { mutableStateOf(settings.invoiceBankDetails) }
+        var terms by remember { mutableStateOf(settings.invoiceTerms) }
+
+        val logoPicker = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.PickVisualMedia()
+        ) { uri ->
+            if (uri != null) {
+                AttachmentStorage.copyUriToInternalStorage(context, uri, "logo")?.let { path ->
+                    onSetBusinessLogoPath(path)
+                } ?: onEmitMessage("Could not save selected logo")
+            }
+        }
+        val signaturePicker = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.PickVisualMedia()
+        ) { uri ->
+            if (uri != null) {
+                AttachmentStorage.copyUriToInternalStorage(context, uri, "signature")?.let { path ->
+                    onSetSignatureImagePath(path)
+                } ?: onEmitMessage("Could not save selected signature")
+            }
+        }
+
+        GlassDialog(
+            onDismissRequest = { showBrandingDialog = false },
+            title = { Text(strings.invoiceBranding) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm)
+                ) {
+                    Text("Business Logo", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm)
+                    ) {
+                        val logoFile = remember(settings.businessLogoPath) {
+                            settings.businessLogoPath.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.exists() }
+                        }
+                        if (logoFile != null) {
+                            AsyncImage(
+                                model = logoFile,
+                                contentDescription = "Business logo preview",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(RoundedCornerShape(KhataTokens.ControlRadius))
+                            )
+                        }
+                        GlassButton(
+                            onClick = {
+                                logoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                            variant = GlassButtonVariant.OUTLINE,
+                            leadingIcon = Icons.Outlined.Image,
+                            modifier = Modifier.weight(1f).testTag("branding_pick_logo_button")
+                        ) {
+                            Text(if (logoFile != null) "Change Logo" else "Pick Logo")
+                        }
+                        if (logoFile != null) {
+                            TextButton(onClick = { onSetBusinessLogoPath("") }) {
+                                Text("Remove")
+                            }
+                        }
+                    }
+
+                    Text("Authorized Signature", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm)
+                    ) {
+                        val sigFile = remember(settings.signatureImagePath) {
+                            settings.signatureImagePath.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.exists() }
+                        }
+                        if (sigFile != null) {
+                            AsyncImage(
+                                model = sigFile,
+                                contentDescription = "Signature preview",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(width = 72.dp, height = 40.dp)
+                                    .clip(RoundedCornerShape(KhataTokens.ControlRadius))
+                            )
+                        }
+                        GlassButton(
+                            onClick = {
+                                signaturePicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                            },
+                            variant = GlassButtonVariant.OUTLINE,
+                            leadingIcon = Icons.Outlined.Image,
+                            modifier = Modifier.weight(1f).testTag("branding_pick_signature_button")
+                        ) {
+                            Text(if (sigFile != null) "Change Sign" else "Pick Sign")
+                        }
+                        if (sigFile != null) {
+                            TextButton(onClick = { onSetSignatureImagePath("") }) {
+                                Text("Remove")
+                            }
+                        }
+                    }
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                    OutlinedTextField(
+                        value = prefix,
+                        onValueChange = { input ->
+                            prefix = input.uppercase().filter { it.isLetterOrDigit() || it == '-' }.take(8)
+                        },
+                        label = { Text("Invoice Prefix (e.g., INV, SHP)") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                        modifier = Modifier.fillMaxWidth().testTag("branding_prefix_input")
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = KhataTokens.SpacingSm)) {
+                            Text("Reset Every Financial Year", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Uses FY format like ${prefix.ifBlank { "INV" }}-2026-27-0001 (Apr–Mar)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        GlassSwitch(
+                            checked = resetFy,
+                            onCheckedChange = { resetFy = it },
+                            modifier = Modifier.testTag("branding_fy_reset_switch")
+                        )
+                    }
+
+                    OutlinedTextField(
+                        value = bankDetails,
+                        onValueChange = { bankDetails = it },
+                        label = { Text("Bank Details (Bank, A/C No, IFSC)") },
+                        minLines = 2,
+                        shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                        modifier = Modifier.fillMaxWidth().testTag("branding_bank_input")
+                    )
+
+                    OutlinedTextField(
+                        value = terms,
+                        onValueChange = { terms = it },
+                        label = { Text("Terms & Conditions") },
+                        minLines = 2,
+                        shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                        modifier = Modifier.fillMaxWidth().testTag("branding_terms_input")
+                    )
+                }
+            },
+            confirmButton = {
+                GlassButton(
+                    variant = GlassButtonVariant.PRIMARY,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onUpdateInvoiceBranding(
+                            bankDetails.trim(),
+                            terms.trim(),
+                            prefix.trim().ifBlank { "INV" },
+                            resetFy
+                        )
+                        showBrandingDialog = false
+                    },
+                    modifier = Modifier.testTag("branding_save_button")
+                ) {
+                    Text(strings.save)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBrandingDialog = false }) { Text(strings.cancel) }
             }
         )
     }

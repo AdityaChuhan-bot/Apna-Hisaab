@@ -23,14 +23,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.AssignmentReturn
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.PictureAsPdf
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Receipt
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -73,6 +78,7 @@ import com.example.data.local.entity.InvoiceEntity
 import com.example.data.local.entity.InvoiceItemEntity
 import com.example.data.local.entity.InvoiceStatus
 import com.example.data.local.entity.InvoiceType
+import com.example.data.local.entity.PaymentMethod
 import com.example.data.local.entity.ProductEntity
 import com.example.ui.components.BarcodeScannerDialog
 import com.example.ui.components.EmptyStateView
@@ -83,6 +89,7 @@ import com.example.ui.components.StatusPill
 import com.example.ui.components.glass.GlassSwitch
 import com.example.ui.components.glass.GlassTabBar
 import com.example.ui.components.glass.GlassTabItem
+import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataMotion
 import com.example.ui.theme.KhataNumericTypography
 import com.example.ui.theme.KhataTokens
@@ -109,7 +116,7 @@ private data class DraftLineItem(
     val taxPercentStr: String = "18"
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun BillingScreen(
     viewModel: KhataProViewModel,
@@ -122,11 +129,14 @@ fun BillingScreen(
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val khataColors = LocalKhataColors.current
+    val strings = LocalKhataStrings.current
     val scope = rememberCoroutineScope()
 
     var showEditor by remember { mutableStateOf(false) }
     var editingInvoiceId by remember { mutableStateOf<Long?>(null) }
     var invoicePendingDelete by remember { mutableStateOf<InvoiceEntity?>(null) }
+    var invoicePendingPayment by remember { mutableStateOf<InvoiceEntity?>(null) }
+    var invoicePendingCreditNote by remember { mutableStateOf<InvoiceEntity?>(null) }
     var thermalTargetInvoiceId by remember { mutableStateOf<Long?>(null) }
     var pairedPrinters by remember { mutableStateOf<List<PairedPrinterDevice>>(emptyList()) }
     var showThermalPicker by remember { mutableStateOf(false) }
@@ -235,8 +245,13 @@ fun BillingScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(inv.invoiceNumber, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                                     Text(inv.partyName, style = MaterialTheme.typography.titleSmall)
+                                    val metaSuffix = when {
+                                        inv.isCreditNote && inv.referenceInvoiceNumber.isNotBlank() -> "CREDIT NOTE (Ref ${inv.referenceInvoiceNumber})"
+                                        inv.isCreditNote -> "CREDIT NOTE"
+                                        else -> inv.invoiceType.replace("_", " ")
+                                    }
                                     Text(
-                                        "${DateUtils.formatShortDate(inv.issueDate)} • ${if (inv.isGst) "GST" else "Non-GST"} • ${inv.invoiceType.replace("_", " ")}",
+                                        "${DateUtils.formatShortDate(inv.issueDate)} • ${if (inv.isGst) "GST" else "Non-GST"} • $metaSuffix",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -244,13 +259,17 @@ fun BillingScreen(
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(MoneyUtils.formatRupees(inv.grandTotalPaise), style = KhataNumericTypography.rowAmount)
                                     Spacer(Modifier.height(KhataTokens.SpaceXs))
-                                    StatusPill(text = inv.status, color = statusColor, containerColor = statusBg)
+                                    StatusPill(
+                                        text = if (inv.isCreditNote) "CREDIT NOTE" else inv.status,
+                                        color = if (inv.isCreditNote) MaterialTheme.colorScheme.tertiary else statusColor,
+                                        containerColor = if (inv.isCreditNote) MaterialTheme.colorScheme.tertiaryContainer else statusBg
+                                    )
                                 }
                             }
                             Spacer(Modifier.height(10.dp))
-                            Row(
+                            FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpaceSm),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 val pdfInteraction = remember { MutableInteractionSource() }
                                 val printInteraction = remember { MutableInteractionSource() }
@@ -299,7 +318,30 @@ fun BillingScreen(
                                     Spacer(Modifier.width(4.dp))
                                     Text("${settings.thermalPrinterWidthMm}mm", style = MaterialTheme.typography.labelSmall)
                                 }
-                                Spacer(Modifier.weight(1f))
+                                if (!inv.isCreditNote && inv.status != InvoiceStatus.PAID.name) {
+                                    OutlinedButton(
+                                        onClick = { invoicePendingPayment = inv },
+                                        shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.testTag("record_payment_invoice_${inv.id}")
+                                    ) {
+                                        Icon(Icons.Outlined.Payments, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(strings.recordPayment, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                                if (!inv.isCreditNote) {
+                                    OutlinedButton(
+                                        onClick = { invoicePendingCreditNote = inv },
+                                        shape = RoundedCornerShape(KhataTokens.ControlRadius),
+                                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                        modifier = Modifier.testTag("credit_note_invoice_${inv.id}")
+                                    ) {
+                                        Icon(Icons.AutoMirrored.Outlined.AssignmentReturn, contentDescription = null, modifier = Modifier.size(15.dp))
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(strings.creditNote, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
                                 IconButton(
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -349,6 +391,104 @@ fun BillingScreen(
             },
             dismissButton = {
                 TextButton(onClick = { invoicePendingDelete = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    invoicePendingPayment?.let { inv ->
+        val balanceDue = (inv.grandTotalPaise - inv.paidAmountPaise).coerceAtLeast(0L)
+        var amountText by remember(inv.id) { mutableStateOf(MoneyUtils.paiseToPlainRupees(balanceDue)) }
+        var method by remember(inv.id) { mutableStateOf(PaymentMethod.CASH) }
+        var payNote by remember(inv.id) { mutableStateOf("") }
+        var payError by remember(inv.id) { mutableStateOf<String?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { invoicePendingPayment = null },
+            title = { Text("${strings.recordPayment} • ${inv.invoiceNumber}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Balance due: ${MoneyUtils.formatRupees(balanceDue)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = amountText,
+                        onValueChange = { amountText = it; payError = null },
+                        label = { Text(strings.amount) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(PaymentMethod.CASH, PaymentMethod.UPI, PaymentMethod.BANK_TRANSFER, PaymentMethod.CARD).forEach { pm ->
+                            FilterChip(
+                                selected = method == pm,
+                                onClick = { method = pm },
+                                label = { Text(pm.displayName) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = payNote,
+                        onValueChange = { payNote = it },
+                        label = { Text(strings.paymentNote) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    payError?.let {
+                        Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val paise = MoneyUtils.parseRupeesToPaise(amountText)
+                    if (paise == null || paise <= 0L || paise > balanceDue) {
+                        payError = "Enter an amount up to ${MoneyUtils.formatRupees(balanceDue)}"
+                        return@Button
+                    }
+                    viewModel.recordInvoicePayment(inv.id, paise, method, payNote) {
+                        invoicePendingPayment = null
+                    }
+                }) { Text(strings.save) }
+            },
+            dismissButton = {
+                TextButton(onClick = { invoicePendingPayment = null }) { Text(strings.cancel) }
+            }
+        )
+    }
+
+    invoicePendingCreditNote?.let { inv ->
+        var reason by remember(inv.id) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { invoicePendingCreditNote = null },
+            title = { Text("${strings.creditNote} • ${inv.invoiceNumber}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Issues a sales return / credit note for ${MoneyUtils.formatRupees(inv.grandTotalPaise)}, restores linked product stock, and credits the party's ledger if linked.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = reason,
+                        onValueChange = { reason = it },
+                        label = { Text("Reason (Optional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    viewModel.createCreditNoteFromInvoice(inv.id, reason) {
+                        invoicePendingCreditNote = null
+                    }
+                }) { Text("Issue Credit Note") }
+            },
+            dismissButton = {
+                TextButton(onClick = { invoicePendingCreditNote = null }) { Text(strings.cancel) }
             }
         )
     }

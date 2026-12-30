@@ -106,6 +106,7 @@ import com.example.ui.screens.BusinessCardScreen
 import com.example.ui.screens.CashbookScreen
 import com.example.ui.screens.CustomersScreen
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.DayBookScreen
 import com.example.ui.screens.ImportWizardScreen
 import com.example.ui.screens.InventoryScreen
 import com.example.ui.screens.PartyDetailScreen
@@ -153,6 +154,7 @@ const val ROUTE_APP_UPDATE = "app_update"
 const val ROUTE_RECYCLE_BIN = "recycle_bin"
 const val ROUTE_RECURRING = "recurring"
 const val ROUTE_BUSINESS_BOOKS = "business_books"
+const val ROUTE_DAY_BOOK = "day_book"
 
 private const val ACTION_ADD_ENTRY = "com.aistudio.khatapro.ACTION_ADD_ENTRY"
 private const val ACTION_NEW_BILL = "com.aistudio.khatapro.ACTION_NEW_BILL"
@@ -816,9 +818,13 @@ private fun KhataProShell(
                                 onSetAutoWhatsAppOnPaymentEnabled = viewModel::setAutoWhatsAppOnPaymentEnabled,
                                 onOpenReports = { navController.navigate(ROUTE_REPORTS) },
                                 onOpenCashbook = { navController.navigate(ROUTE_CASHBOOK) },
+                                onOpenDayBook = { navController.navigate(ROUTE_DAY_BOOK) },
                                 onOpenBusinessBooks = { navController.navigate(ROUTE_BUSINESS_BOOKS) },
                                 onOpenRecurringEntries = { navController.navigate(ROUTE_RECURRING) },
                                 onOpenRecycleBin = { navController.navigate(ROUTE_RECYCLE_BIN) },
+                                onUpdateInvoiceBranding = viewModel::updateInvoiceBranding,
+                                onSetBusinessLogoPath = viewModel::setBusinessLogoPath,
+                                onSetSignatureImagePath = viewModel::setSignatureImagePath,
                                 recycleBinCount = deletedTxns.size + deletedCash.size,
                                 recurringDueCount = recurringDueCount,
                                 businessBooksCount = businessBooks.size.coerceAtLeast(1),
@@ -926,6 +932,8 @@ private fun KhataProShell(
                                 onRecordCommunication = viewModel::recordCommunication,
                                 onSetDueDateNotificationsEnabled = viewModel::setDueDateNotificationsEnabled,
                                 onSendDigestNow = viewModel::sendDueDateDigestNow,
+                                onSnoozeParty = viewModel::snoozePartyReminder,
+                                onSetPromisedPayDate = viewModel::updatePartyPromisedPayDate,
                                 onEmitMessage = viewModel::emitMessage,
                                 onBack = { navController.popBackStack() }
                             )
@@ -1038,6 +1046,22 @@ private fun KhataProShell(
                                 },
                                 onSaveBusiness = viewModel::saveBusiness,
                                 onDeleteBusiness = viewModel::deleteBusiness,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(ROUTE_DAY_BOOK) {
+                            val allTransactions by viewModel.allTransactions.collectAsStateWithLifecycle()
+                            val cashbookEntries by viewModel.cashbookEntries.collectAsStateWithLifecycle()
+                            val allInvoices by viewModel.allInvoices.collectAsStateWithLifecycle()
+                            val allProducts by viewModel.allProducts.collectAsStateWithLifecycle()
+                            val stockMovements by viewModel.recentStockMovements.collectAsStateWithLifecycle()
+                            DayBookScreen(
+                                transactions = allTransactions,
+                                cashbookEntries = cashbookEntries,
+                                invoices = allInvoices,
+                                products = allProducts,
+                                stockMovements = stockMovements,
                                 onBack = { navController.popBackStack() }
                             )
                         }

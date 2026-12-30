@@ -41,7 +41,7 @@ import com.example.data.local.entity.TransactionEntity
         BusinessEntity::class,
         RecurringEntryEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 abstract class KhataProDatabase : RoomDatabase() {
@@ -150,6 +150,15 @@ abstract class KhataProDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `parties` ADD COLUMN `reminderSnoozedUntilMillis` INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE `parties` ADD COLUMN `promisedPayDateMillis` INTEGER DEFAULT NULL")
+                db.execSQL("ALTER TABLE `invoices` ADD COLUMN `isCreditNote` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `invoices` ADD COLUMN `referenceInvoiceNumber` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         private val seedCallback = object : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
@@ -170,7 +179,7 @@ abstract class KhataProDatabase : RoomDatabase() {
                     KhataProDatabase::class.java,
                     DATABASE_NAME
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .addCallback(seedCallback)
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                     .build()

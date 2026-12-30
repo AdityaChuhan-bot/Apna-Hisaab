@@ -10,6 +10,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -66,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import com.example.data.local.AppSettings
 import com.example.data.local.dao.PartyWithSummary
 import com.example.data.local.entity.CommunicationLogEntity
+import com.example.ui.components.DatePickerField
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.GlassCard
 import com.example.ui.components.KhataBalancePill
@@ -102,6 +105,8 @@ fun RemindersScreen(
     onRecordCommunication: (CommunicationLogEntity) -> Unit,
     onSetDueDateNotificationsEnabled: (Boolean) -> Unit = {},
     onSendDigestNow: () -> Unit = {},
+    onSnoozeParty: (Long, Int) -> Unit = { _, _ -> },
+    onSetPromisedPayDate: (Long, Long?) -> Unit = { _, _ -> },
     onBack: () -> Unit,
     onEmitMessage: (String) -> Unit = {}
 ) {
@@ -112,8 +117,20 @@ fun RemindersScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    val dueParties = remember(parties) {
+    val now = remember { System.currentTimeMillis() }
+    var showSnoozed by remember { mutableStateOf(false) }
+    var promiseTarget by remember { mutableStateOf<PartyWithSummary?>(null) }
+    var snoozeTarget by remember { mutableStateOf<PartyWithSummary?>(null) }
+
+    val allDueParties = remember(parties) {
         parties.filter { it.netBalancePaise > 0L }.sortedByDescending { it.netBalancePaise }
+    }
+    val snoozedCount = remember(allDueParties, now) {
+        allDueParties.count { (it.party.reminderSnoozedUntilMillis ?: 0L) > now }
+    }
+    val dueParties = remember(allDueParties, showSnoozed, now) {
+        if (showSnoozed) allDueParties
+        else allDueParties.filter { (it.party.reminderSnoozedUntilMillis ?: 0L) <= now }
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
@@ -449,6 +466,17 @@ fun RemindersScreen(
                             }
                         }
 
+                        if (snoozedCount > 0) {
+                            item {
+                                FilterChip(
+                                    selected = showSnoozed,
+                                    onClick = { showSnoozed = !showSnoozed },
+                                    label = { Text(if (showSnoozed) "Showing Snoozed ($snoozedCount)" else "Show Snoozed ($snoozedCount)") },
+                                    modifier = Modifier.testTag("toggle_snoozed_chip")
+                                )
+                            }
+                        }
+
                         if (dueParties.isEmpty()) {
                             item {
                                 EmptyStateView(
@@ -511,6 +539,20 @@ fun RemindersScreen(
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
+                                            summary.party.promisedPayDateMillis?.let { promised ->
+                                                Text(
+                                                    "${strings.promiseToPay}: ${DateUtils.formatShortDate(promised)}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                            summary.party.reminderSnoozedUntilMillis?.takeIf { it > now }?.let { until ->
+                                                Text(
+                                                    "Snoozed until ${DateUtils.formatShortDate(until)}",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = khataColors.warning
+                                                )
+                                            }
                                         }
                                         KhataBalancePill(
                                             amountPaise = summary.netBalancePaise,
@@ -518,6 +560,17 @@ fun RemindersScreen(
                                             accentColor = khataColors.receivable,
                                             containerColor = khataColors.receivableContainer
                                         )
+                                    }
+                                    Row(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        TextButton(onClick = { snoozeTarget = summary }) {
+                                            Text(strings.snooze, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                        TextButton(onClick = { promiseTarget = summary }) {
+                                            Text(strings.promiseToPay, style = MaterialTheme.typography.labelSmall)
+                                        }
                                     }
                                     Spacer(Modifier.height(KhataTokens.ItemSpacing))
                                     Row(
@@ -719,6 +772,106 @@ fun RemindersScreen(
                     TextButton(onClick = { bulkQueue = emptyList() }) {
                         Text("Stop")
                     }
+                }
+            }
+        )
+    }
+
+    snoozeTarget?.let { target ->
+        AlertDialog(
+            modifier = Modifier.springScaleEntrance(),
+            onDismissRequest = { snoozeTarget = null },
+            title = { Text("${strings.snooze}: ${target.party.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm)) {
+                    Text(
+                        "Hide this reminder from your active queue until the selected period ends.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    @OptIn(ExperimentalLayoutApi::class)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm),
+                        verticalArrangement = Arrangement.spacedBy(KhataTokens.SpacingXs)
+                    ) {
+                        listOf(1 to "1 Day", 3 to "3 Days", 7 to "1 Week", 14 to "2 Weeks", 30 to "1 Month").forEach { (days, label) ->
+                            FilterChip(
+                                selected = false,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onSnoozeParty(target.party.id, days)
+                                    snoozeTarget = null
+                                },
+                                label = { Text(label) },
+                                modifier = Modifier.testTag("snooze_option_$days")
+                            )
+                        }
+                    }
+                    if ((target.party.reminderSnoozedUntilMillis ?: 0L) > now) {
+                        TextButton(
+                            onClick = {
+                                onSnoozeParty(target.party.id, 0)
+                                snoozeTarget = null
+                            }
+                        ) {
+                            Text("Clear Snooze")
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { snoozeTarget = null }) { Text(strings.cancel) }
+            }
+        )
+    }
+
+    promiseTarget?.let { target ->
+        var pickedMillis by remember(target.party.id) {
+            mutableStateOf<Long?>(target.party.promisedPayDateMillis ?: (System.currentTimeMillis() + 3 * 86_400_000L))
+        }
+        AlertDialog(
+            modifier = Modifier.springScaleEntrance(),
+            onDismissRequest = { promiseTarget = null },
+            title = { Text("${strings.promiseToPay}: ${target.party.name}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(KhataTokens.SpacingSm)) {
+                    Text(
+                        "Record the date the customer promised to pay ${MoneyUtils.formatRupees(target.netBalancePaise)}.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    DatePickerField(
+                        label = strings.promiseToPay,
+                        selectedMillis = pickedMillis,
+                        onDateSelected = { pickedMillis = it },
+                        allowClear = true
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onSetPromisedPayDate(target.party.id, pickedMillis)
+                        promiseTarget = null
+                    },
+                    modifier = Modifier.testTag("promise_date_save_button")
+                ) {
+                    Text(strings.save)
+                }
+            },
+            dismissButton = {
+                Row {
+                    if (target.party.promisedPayDateMillis != null) {
+                        TextButton(onClick = {
+                            onSetPromisedPayDate(target.party.id, null)
+                            promiseTarget = null
+                        }) {
+                            Text("Clear")
+                        }
+                    }
+                    TextButton(onClick = { promiseTarget = null }) { Text(strings.cancel) }
                 }
             }
         )

@@ -1,9 +1,12 @@
 package com.example.data.pdf
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.os.Bundle
@@ -300,8 +303,20 @@ class PdfReportGenerator(private val context: Context) {
         // Banner
         fillPaint.color = primaryColor
         canvas.drawRect(0f, 0f, PAGE_WIDTH.toFloat(), 88f, fillPaint)
-        canvas.drawText(settings.businessName.ifBlank { "Apna Hisaab Business" }, MARGIN, 34f, titlePaint)
-        val invoiceTitle = if (invoice.isGst) "TAX INVOICE (GST)" else "INVOICE / BILL"
+        var headerLeftX = MARGIN
+        val logoBitmap = loadScaledBitmap(settings.businessLogoPath, 52, 52)
+        if (logoBitmap != null) {
+            val dest = RectF(MARGIN, 18f, MARGIN + 52f, 70f)
+            canvas.drawBitmap(logoBitmap, null, dest, null)
+            logoBitmap.recycle()
+            headerLeftX = MARGIN + 62f
+        }
+        canvas.drawText(settings.businessName.ifBlank { "Apna Hisaab Business" }, headerLeftX, 34f, titlePaint)
+        val invoiceTitle = when {
+            invoice.isCreditNote -> "CREDIT NOTE / RETURN"
+            invoice.isGst -> "TAX INVOICE (GST)"
+            else -> "INVOICE / BILL"
+        }
         val rightTitle = Paint(titlePaint).apply { textAlign = Paint.Align.RIGHT; textSize = 14f }
         canvas.drawText(invoiceTitle, PAGE_WIDTH - MARGIN, 34f, rightTitle)
 
@@ -310,8 +325,16 @@ class PdfReportGenerator(private val context: Context) {
             settings.businessPhone.takeIf { it.isNotBlank() }?.let { "Ph: $it" },
             settings.businessGstin.takeIf { it.isNotBlank() }?.let { "GSTIN: $it" }
         ).joinToString(" | ")
-        canvas.drawText(bizLine.take(90), MARGIN, 54f, subWhite)
-        canvas.drawText("Invoice #: ${invoice.invoiceNumber}   •   Date: ${DateUtils.formatShortDate(invoice.issueDate)}", MARGIN, 72f, subWhite)
+        canvas.drawText(bizLine.take(78), headerLeftX, 54f, subWhite)
+        val refSuffix = if (invoice.isCreditNote && invoice.referenceInvoiceNumber.isNotBlank()) {
+            "   •   Ref: ${invoice.referenceInvoiceNumber}"
+        } else ""
+        canvas.drawText(
+            "Invoice #: ${invoice.invoiceNumber}   •   Date: ${DateUtils.formatShortDate(invoice.issueDate)}$refSuffix",
+            headerLeftX,
+            72f,
+            subWhite
+        )
 
         var y = 108f
         canvas.drawText("Billed To: ${invoice.partyName}", MARGIN, y, boldPaint)
@@ -394,12 +417,40 @@ class PdfReportGenerator(private val context: Context) {
 
         if (invoice.notes.isNotBlank()) {
             y += 12f
-            canvas.drawText("Notes: ${invoice.notes}", MARGIN, y, mutedPaint)
+            canvas.drawText("Notes: ${invoice.notes}".take(96), MARGIN, y, mutedPaint)
         }
-        if (settings.merchantUpiId.isNotBlank()) {
+        if (settings.merchantUpiId.isNotBlank() && !invoice.isCreditNote) {
             y += 18f
             canvas.drawText("Pay via UPI: ${settings.merchantUpiId}", MARGIN, y, boldPaint)
         }
+        if (settings.invoiceBankDetails.isNotBlank() && !invoice.isCreditNote) {
+            y += 16f
+            canvas.drawText("Bank Details:", MARGIN, y, boldPaint)
+            settings.invoiceBankDetails.lines().filter { it.isNotBlank() }.take(4).forEach { line ->
+                y += 12f
+                canvas.drawText(line.trim().take(72), MARGIN, y, mutedPaint)
+            }
+        }
+        if (settings.invoiceTerms.isNotBlank()) {
+            y += 16f
+            canvas.drawText("Terms & Conditions:", MARGIN, y, boldPaint)
+            settings.invoiceTerms.lines().filter { it.isNotBlank() }.take(4).forEach { line ->
+                y += 12f
+                canvas.drawText(line.trim().take(78), MARGIN, y, mutedPaint)
+            }
+        }
+
+        // Signature block bottom-right
+        val sigY = (PAGE_HEIGHT - 122f).coerceAtLeast(y + 18f)
+        val sigBitmap = loadScaledBitmap(settings.signatureImagePath, 110, 44)
+        if (sigBitmap != null) {
+            val sigDest = RectF(PAGE_WIDTH - MARGIN - 120f, sigY - 40f, PAGE_WIDTH - MARGIN - 10f, sigY + 4f)
+            canvas.drawBitmap(sigBitmap, null, sigDest, null)
+            sigBitmap.recycle()
+        }
+        canvas.drawLine(PAGE_WIDTH - MARGIN - 140f, sigY + 8f, PAGE_WIDTH - MARGIN, sigY + 8f, linePaint)
+        val sigLabel = Paint(mutedPaint).apply { textAlign = Paint.Align.RIGHT }
+        canvas.drawText("Authorized Signatory", PAGE_WIDTH - MARGIN, sigY + 20f, sigLabel)
 
         drawPageFooter(canvas, 1, mutedPaint)
         doc.finishPage(page)
@@ -410,6 +461,22 @@ class PdfReportGenerator(private val context: Context) {
         FileOutputStream(file).use { doc.writeTo(it) }
         doc.close()
         return file
+    }
+
+    private fun loadScaledBitmap(path: String, maxW: Int, maxH: Int): Bitmap? {
+        if (path.isBlank()) return null
+        val file = File(path)
+        if (!file.exists() || !file.isFile) return null
+        return runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            var sample = 1
+            while (bounds.outWidth / sample > maxW * 2 && bounds.outHeight / sample > maxH * 2) {
+                sample *= 2
+            }
+            val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+            BitmapFactory.decodeFile(file.absolutePath, opts)
+        }.getOrNull()
     }
 
     /**

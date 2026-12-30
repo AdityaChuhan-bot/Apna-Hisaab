@@ -111,7 +111,13 @@ data class AppSettings(
     val backupScheduleIntervalDays: Int = 7,
     val autoBackupFolderUri: String = "",
     val activeBusinessId: Long = 1L,
-    val thermalPrinterWidthMm: Int = 58
+    val thermalPrinterWidthMm: Int = 58,
+    val businessLogoPath: String = "",
+    val signatureImagePath: String = "",
+    val invoiceBankDetails: String = "",
+    val invoiceTerms: String = "",
+    val invoicePrefix: String = "INV",
+    val invoiceResetByFinancialYear: Boolean = true
 ) {
     val isPinEnabled: Boolean get() = pinHash.isNotBlank() && pinSalt.isNotBlank()
     val isAppLockEnabled: Boolean get() = isPinEnabled || biometricEnabled
@@ -170,6 +176,12 @@ class SettingsDataStore(private val context: Context) {
         val AUTO_BACKUP_FOLDER_URI = stringPreferencesKey("auto_backup_folder_uri")
         val ACTIVE_BUSINESS_ID = longPreferencesKey("active_business_id")
         val THERMAL_PRINTER_WIDTH_MM = intPreferencesKey("thermal_printer_width_mm")
+        val BUSINESS_LOGO_PATH = stringPreferencesKey("business_logo_path")
+        val SIGNATURE_IMAGE_PATH = stringPreferencesKey("signature_image_path")
+        val INVOICE_BANK_DETAILS = stringPreferencesKey("invoice_bank_details")
+        val INVOICE_TERMS = stringPreferencesKey("invoice_terms")
+        val INVOICE_PREFIX = stringPreferencesKey("invoice_prefix")
+        val INVOICE_RESET_BY_FY = booleanPreferencesKey("invoice_reset_by_fy")
     }
 
     val settingsFlow: Flow<AppSettings> = context.khataProDataStore.data.map { prefs ->
@@ -220,7 +232,13 @@ class SettingsDataStore(private val context: Context) {
             backupScheduleIntervalDays = prefs[Keys.BACKUP_SCHEDULE_INTERVAL_DAYS] ?: 7,
             autoBackupFolderUri = prefs[Keys.AUTO_BACKUP_FOLDER_URI] ?: "",
             activeBusinessId = prefs[Keys.ACTIVE_BUSINESS_ID] ?: 1L,
-            thermalPrinterWidthMm = prefs[Keys.THERMAL_PRINTER_WIDTH_MM] ?: 58
+            thermalPrinterWidthMm = prefs[Keys.THERMAL_PRINTER_WIDTH_MM] ?: 58,
+            businessLogoPath = prefs[Keys.BUSINESS_LOGO_PATH] ?: "",
+            signatureImagePath = prefs[Keys.SIGNATURE_IMAGE_PATH] ?: "",
+            invoiceBankDetails = prefs[Keys.INVOICE_BANK_DETAILS] ?: "",
+            invoiceTerms = prefs[Keys.INVOICE_TERMS] ?: "",
+            invoicePrefix = prefs[Keys.INVOICE_PREFIX]?.ifBlank { "INV" } ?: "INV",
+            invoiceResetByFinancialYear = prefs[Keys.INVOICE_RESET_BY_FY] ?: true
         )
     }
 
@@ -406,6 +424,32 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setThermalPrinterWidthMm(widthMm: Int) {
         context.khataProDataStore.edit { it[Keys.THERMAL_PRINTER_WIDTH_MM] = if (widthMm >= 80) 80 else 58 }
+    }
+
+    suspend fun updateInvoiceBranding(
+        bankDetails: String,
+        terms: String,
+        prefix: String,
+        resetByFinancialYear: Boolean
+    ) {
+        context.khataProDataStore.edit { prefs ->
+            prefs[Keys.INVOICE_BANK_DETAILS] = bankDetails.trim()
+            prefs[Keys.INVOICE_TERMS] = terms.trim()
+            prefs[Keys.INVOICE_PREFIX] = prefix.trim().uppercase().filter { it.isLetterOrDigit() || it == '-' }.ifBlank { "INV" }.take(10)
+            prefs[Keys.INVOICE_RESET_BY_FY] = resetByFinancialYear
+        }
+    }
+
+    suspend fun setBusinessLogoPath(path: String) {
+        context.khataProDataStore.edit {
+            if (path.isBlank()) it.remove(Keys.BUSINESS_LOGO_PATH) else it[Keys.BUSINESS_LOGO_PATH] = path
+        }
+    }
+
+    suspend fun setSignatureImagePath(path: String) {
+        context.khataProDataStore.edit {
+            if (path.isBlank()) it.remove(Keys.SIGNATURE_IMAGE_PATH) else it[Keys.SIGNATURE_IMAGE_PATH] = path
+        }
     }
 }
 

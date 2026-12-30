@@ -62,10 +62,17 @@ class BackupRestoreEngine(
 ) {
 
     companion object {
-        const val CURRENT_SCHEMA_VERSION = 3
+        const val CURRENT_SCHEMA_VERSION = 4
         private const val AUTO_BACKUP_DIR = "auto_backups"
         private const val MANUAL_BACKUP_DIR = "backups"
         private const val MAX_AUTO_BACKUPS = 7
+        const val MAX_MANUAL_BACKUPS = 10
+        const val STALE_BACKUP_THRESHOLD_DAYS = 14
+
+        fun isBackupStale(lastBackupMillis: Long, nowMillis: Long = System.currentTimeMillis()): Boolean {
+            if (lastBackupMillis <= 0L) return true
+            return (nowMillis - lastBackupMillis) >= STALE_BACKUP_THRESHOLD_DAYS * 86_400_000L
+        }
     }
 
     suspend fun buildFullBackupJson(): String {
@@ -117,6 +124,8 @@ class BackupRestoreEngine(
                         put("nextDueDate", p.nextDueDate ?: JSONObject.NULL)
                         put("businessId", p.businessId)
                         put("creditLimitPaise", p.creditLimitPaise)
+                        put("reminderSnoozedUntilMillis", p.reminderSnoozedUntilMillis ?: JSONObject.NULL)
+                        put("promisedPayDateMillis", p.promisedPayDateMillis ?: JSONObject.NULL)
                         put("createdAt", p.createdAt); put("updatedAt", p.updatedAt)
                     })
                 }
@@ -173,6 +182,8 @@ class BackupRestoreEngine(
                         put("dueDate", inv.dueDate ?: JSONObject.NULL)
                         put("linkedTransactionId", inv.linkedTransactionId ?: JSONObject.NULL)
                         put("businessId", inv.businessId)
+                        put("isCreditNote", inv.isCreditNote)
+                        put("referenceInvoiceNumber", inv.referenceInvoiceNumber)
                         put("createdAt", inv.createdAt); put("updatedAt", inv.updatedAt)
                     })
                 }
@@ -285,9 +296,8 @@ class BackupRestoreEngine(
         val prefix = if (isAuto) "auto_backup" else "apnahisaab_backup"
         val file = File(dir, "${prefix}_${DateUtils.formatFileTimestamp()}.$ext")
         file.writeText(createBackupPayload(passphrase), Charsets.UTF_8)
-        if (isAuto) {
-            dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(MAX_AUTO_BACKUPS)?.forEach { it.delete() }
-        }
+        val limit = if (isAuto) MAX_AUTO_BACKUPS else MAX_MANUAL_BACKUPS
+        dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(limit)?.forEach { it.delete() }
         return file
     }
 
@@ -381,6 +391,8 @@ class BackupRestoreEngine(
                             nextDueDate = o.optNullableLong("nextDueDate"),
                             businessId = o.optLong("businessId", 1L),
                             creditLimitPaise = o.optLong("creditLimitPaise", 0L).coerceAtLeast(0L),
+                            reminderSnoozedUntilMillis = o.optNullableLong("reminderSnoozedUntilMillis"),
+                            promisedPayDateMillis = o.optNullableLong("promisedPayDateMillis"),
                             createdAt = o.optLong("createdAt", now),
                             updatedAt = o.optLong("updatedAt", now)
                         )
@@ -486,6 +498,8 @@ class BackupRestoreEngine(
                             dueDate = o.optNullableLong("dueDate"),
                             linkedTransactionId = o.optNullableLong("linkedTransactionId"),
                             businessId = o.optLong("businessId", 1L),
+                            isCreditNote = o.optBoolean("isCreditNote", false),
+                            referenceInvoiceNumber = o.optString("referenceInvoiceNumber", ""),
                             createdAt = o.optLong("createdAt", now),
                             updatedAt = o.optLong("updatedAt", now)
                         )
@@ -750,13 +764,35 @@ class BackupRestoreEngine(
         val itemsByInvoice = db.invoiceDao().getAllInvoiceItemsOnce().groupBy { it.invoiceId }
 
         val sb = StringBuilder()
-        sb.appendLine("Invoice No,Date,Customer,Customer GSTIN,Supply Type,HSN/SAC,Taxable Value (INR),CGST (INR),SGST (INR),IGST (INR),Total Tax (INR),Discount (INR),Grand Total (INR),Status")
+        sb.appendLine("Invoice No,Date,Doc Type,Segment,Customer,Customer GSTIN,Supply Type,HSN/SAC,Taxable Value (INR),CGST (INR),SGST (INR),IGST (INR),Total Tax (INR),Discount (INR),Grand Total (INR),Status")
+        var b2bTaxable = 0L; var b2bTax = 0L; var b2bCount = 0
+        var b2cTaxable = 0L; var b2cTax = 0L; var b2cCount = 0
+        val slabTaxable = sortedMapOf<Int, Long>()
+        val slabTax = sortedMapOf<Int, Long>()
+
         for (inv in invoices) {
-            val hsnSummary = itemsByInvoice[inv.id]
-                .orEmpty()
+            val invItems = itemsByInvoice[inv.id].orEmpty()
+            val hsnSummary = invItems
                 .mapNotNull { it.hsnSacCode.trim().takeIf(String::isNotBlank) }
                 .distinct()
                 .joinToString(" | ")
+            val isB2B = inv.customerGstin.trim().isNotBlank()
+            val sign = if (inv.isCreditNote) -1L else 1L
+            if (isB2B) {
+                b2bCount++
+                b2bTaxable += sign * inv.subtotalPaise
+                b2bTax += sign * inv.taxPaise
+            } else {
+                b2cCount++
+                b2cTaxable += sign * inv.subtotalPaise
+                b2cTax += sign * inv.taxPaise
+            }
+            for (item in invItems) {
+                val base = MoneyUtils.calculateLineBasePaise(item.quantityMilliUnits, item.unitPricePaise)
+                val tax = MoneyUtils.calculateTaxPaise(base, item.taxRateBps)
+                slabTaxable[item.taxRateBps] = (slabTaxable[item.taxRateBps] ?: 0L) + sign * base
+                slabTax[item.taxRateBps] = (slabTax[item.taxRateBps] ?: 0L) + sign * tax
+            }
             val cgstPaise = if (inv.isInterState) 0L else inv.taxPaise / 2L
             val sgstPaise = if (inv.isInterState) 0L else inv.taxPaise - cgstPaise
             val igstPaise = if (inv.isInterState) inv.taxPaise else 0L
@@ -764,21 +800,40 @@ class BackupRestoreEngine(
                 listOf(
                     inv.invoiceNumber,
                     DateUtils.formatShortDate(inv.issueDate),
+                    if (inv.isCreditNote) "Credit Note (${inv.referenceInvoiceNumber})" else "Tax Invoice",
+                    if (isB2B) "B2B" else "B2C",
                     inv.partyName,
                     inv.customerGstin,
                     if (inv.isInterState) "Inter-State (IGST)" else "Intra-State (CGST+SGST)",
                     hsnSummary,
-                    MoneyUtils.paiseToPlainRupees(inv.subtotalPaise),
-                    MoneyUtils.paiseToPlainRupees(cgstPaise),
-                    MoneyUtils.paiseToPlainRupees(sgstPaise),
-                    MoneyUtils.paiseToPlainRupees(igstPaise),
-                    MoneyUtils.paiseToPlainRupees(inv.taxPaise),
-                    MoneyUtils.paiseToPlainRupees(inv.discountPaise),
-                    MoneyUtils.paiseToPlainRupees(inv.grandTotalPaise),
+                    MoneyUtils.paiseToPlainRupees(sign * inv.subtotalPaise),
+                    MoneyUtils.paiseToPlainRupees(sign * cgstPaise),
+                    MoneyUtils.paiseToPlainRupees(sign * sgstPaise),
+                    MoneyUtils.paiseToPlainRupees(sign * igstPaise),
+                    MoneyUtils.paiseToPlainRupees(sign * inv.taxPaise),
+                    MoneyUtils.paiseToPlainRupees(sign * inv.discountPaise),
+                    MoneyUtils.paiseToPlainRupees(sign * inv.grandTotalPaise),
                     inv.status
                 ).joinToString(",") { csvEscape(it) }
             )
         }
+
+        sb.appendLine()
+        sb.appendLine("B2B / B2C Summary,Invoices,Taxable Value (INR),Total Tax (INR)")
+        sb.appendLine(listOf("B2B (Registered GSTIN)", b2bCount.toString(), MoneyUtils.paiseToPlainRupees(b2bTaxable), MoneyUtils.paiseToPlainRupees(b2bTax)).joinToString(",") { csvEscape(it) })
+        sb.appendLine(listOf("B2C (Unregistered)", b2cCount.toString(), MoneyUtils.paiseToPlainRupees(b2cTaxable), MoneyUtils.paiseToPlainRupees(b2cTax)).joinToString(",") { csvEscape(it) })
+
+        sb.appendLine()
+        sb.appendLine("GST Slab Summary,Taxable Value (INR),Total Tax (INR)")
+        val orderedSlabs = (listOf(0, 500, 1200, 1800, 2800) + slabTaxable.keys).distinct().sorted()
+        for (bps in orderedSlabs) {
+            val base = slabTaxable[bps] ?: 0L
+            val tax = slabTax[bps] ?: 0L
+            if (base == 0L && tax == 0L && bps !in slabTaxable.keys) continue
+            val pct = if (bps % 100 == 0) "${bps / 100}%" else "${bps / 100.0}%"
+            sb.appendLine(listOf("GST $pct", MoneyUtils.paiseToPlainRupees(base), MoneyUtils.paiseToPlainRupees(tax)).joinToString(",") { csvEscape(it) })
+        }
+
         val dir = File(context.cacheDir, "exports").apply { mkdirs() }
         val file = File(dir, "ApnaHisaab_GST_Summary_${DateUtils.formatFileTimestamp()}.csv")
         file.writeText(sb.toString(), Charsets.UTF_8)

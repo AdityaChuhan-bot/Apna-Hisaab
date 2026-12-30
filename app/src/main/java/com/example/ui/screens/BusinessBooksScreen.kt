@@ -45,6 +45,7 @@ import com.example.ui.components.glass.GlassCard
 import com.example.ui.components.glass.GlassFAB
 import com.example.ui.components.glass.GlassSurfaceTier
 import com.example.ui.components.glass.GlassToolbar
+import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataTokens
 
 @Composable
@@ -57,6 +58,7 @@ fun BusinessBooksScreen(
     onBack: () -> Unit
 ) {
     BackHandler(onBack = onBack)
+    val strings = LocalKhataStrings.current
     var showEditor by remember { mutableStateOf(false) }
     var pendingDelete by remember { mutableStateOf<BusinessEntity?>(null) }
 
@@ -65,8 +67,8 @@ fun BusinessBooksScreen(
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             GlassToolbar(
-                title = "Business Books",
-                subtitle = "Manage shops or personal ledgers",
+                title = strings.businessBooks,
+                subtitle = "Separate ledgers, bills & stock per book",
                 onBack = onBack,
                 backTestTag = "business_books_back"
             )
@@ -75,8 +77,8 @@ fun BusinessBooksScreen(
             GlassFAB(
                 onClick = { showEditor = true },
                 icon = Icons.Filled.Add,
-                contentDescription = "Add business book",
-                text = "New Book",
+                contentDescription = strings.newBook,
+                text = strings.newBook,
                 modifier = Modifier
                     .padding(bottom = 12.dp)
                     .testTag("add_business_book_fab")
@@ -118,7 +120,7 @@ fun BusinessBooksScreen(
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             val meta = buildString {
-                                if (isActive) append("Active book")
+                                if (isActive) append(strings.activeBook)
                                 if (book.gstin.isNotBlank()) {
                                     if (isNotEmpty()) append(" • ")
                                     append(book.gstin)
@@ -127,7 +129,7 @@ fun BusinessBooksScreen(
                                     if (isNotEmpty()) append(" • ")
                                     append(book.phone)
                                 }
-                                if (isEmpty()) append("Tap to switch profile")
+                                if (isEmpty()) append(strings.switchBook)
                             }
                             Text(
                                 text = meta,
@@ -232,10 +234,10 @@ fun BusinessBooksScreen(
                         true
                     )
                     showEditor = false
-                }) { Text("Create & Switch") }
+                }) { Text(strings.save) }
             },
             dismissButton = {
-                TextButton(onClick = { showEditor = false }) { Text("Cancel") }
+                TextButton(onClick = { showEditor = false }) { Text(strings.cancel) }
             }
         )
     }
@@ -252,10 +254,10 @@ fun BusinessBooksScreen(
                         pendingDelete = null
                     },
                     variant = GlassButtonVariant.DANGER
-                ) { Text("Remove") }
+                ) { Text(strings.delete) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingDelete = null }) { Text(strings.cancel) }
             }
         )
     }

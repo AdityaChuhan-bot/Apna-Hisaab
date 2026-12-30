@@ -49,6 +49,7 @@ import com.example.ui.components.glass.GlassSurfaceTier
 import com.example.ui.components.glass.GlassTabBar
 import com.example.ui.components.glass.GlassTabItem
 import com.example.ui.components.glass.GlassToolbar
+import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataTokens
 import com.example.ui.theme.LocalKhataColors
 import com.example.util.DateUtils
@@ -67,6 +68,7 @@ fun RecycleBinScreen(
 ) {
     BackHandler(onBack = onBack)
     val khataColors = LocalKhataColors.current
+    val strings = LocalKhataStrings.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var showEmptyConfirm by remember { mutableStateOf(false) }
     var pendingPurgeTxn by remember { mutableStateOf<TransactionWithParty?>(null) }
@@ -79,8 +81,8 @@ fun RecycleBinScreen(
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             GlassToolbar(
-                title = "Recycle Bin",
-                subtitle = if (totalTrash == 0) "Empty" else "$totalTrash deleted items",
+                title = strings.recycleBin,
+                subtitle = if (totalTrash == 0) strings.recycleBinEmpty else "$totalTrash",
                 onBack = onBack,
                 backTestTag = "recycle_bin_back",
                 actions = {
@@ -91,7 +93,7 @@ fun RecycleBinScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.DeleteSweep,
-                                contentDescription = "Empty Recycle Bin",
+                                contentDescription = strings.emptyBin,
                                 tint = MaterialTheme.colorScheme.error
                             )
                         }
@@ -122,7 +124,7 @@ fun RecycleBinScreen(
                 if (deletedTransactions.isEmpty()) {
                     EmptyStateView(
                         icon = Icons.Outlined.RestoreFromTrash,
-                        title = "No deleted ledger entries",
+                        title = strings.recycleBinEmpty,
                         subtitle = "Soft-deleted customer and supplier transactions appear here so you can restore them anytime."
                     )
                 } else {
@@ -147,7 +149,7 @@ fun RecycleBinScreen(
                                             color = MaterialTheme.colorScheme.onSurface
                                         )
                                         Text(
-                                            text = "${if (isGave) "You Gave" else "You Got"} • ${DateUtils.formatShortDate(row.transaction.timestamp)}",
+                                            text = "${if (isGave) strings.youGave else strings.youGot} • ${DateUtils.formatShortDate(row.transaction.timestamp)}",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -189,7 +191,7 @@ fun RecycleBinScreen(
                 if (deletedCashbookEntries.isEmpty()) {
                     EmptyStateView(
                         icon = Icons.Outlined.RestoreFromTrash,
-                        title = "No deleted cashbook entries",
+                        title = strings.recycleBinEmpty,
                         subtitle = "Deleted Cash In and Cash Out records are kept safely here until you restore or purge them."
                     )
                 } else {
@@ -259,7 +261,7 @@ fun RecycleBinScreen(
     if (showEmptyConfirm) {
         AlertDialog(
             onDismissRequest = { showEmptyConfirm = false },
-            title = { Text("Empty Recycle Bin?") },
+            title = { Text("${strings.emptyBin}?") },
             text = { Text("This permanently deletes all $totalTrash items. This action cannot be undone.") },
             confirmButton = {
                 GlassButton(
@@ -268,10 +270,10 @@ fun RecycleBinScreen(
                         showEmptyConfirm = false
                     },
                     variant = GlassButtonVariant.DANGER
-                ) { Text("Delete All") }
+                ) { Text(strings.deleteForever) }
             },
             dismissButton = {
-                TextButton(onClick = { showEmptyConfirm = false }) { Text("Cancel") }
+                TextButton(onClick = { showEmptyConfirm = false }) { Text(strings.cancel) }
             }
         )
     }
@@ -279,7 +281,7 @@ fun RecycleBinScreen(
     pendingPurgeTxn?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingPurgeTxn = null },
-            title = { Text("Delete permanently?") },
+            title = { Text("${strings.deleteForever}?") },
             text = { Text("Remove ${MoneyUtils.formatRupees(target.transaction.amountPaise)} for ${target.partyName} forever?") },
             confirmButton = {
                 GlassButton(
@@ -288,10 +290,10 @@ fun RecycleBinScreen(
                         pendingPurgeTxn = null
                     },
                     variant = GlassButtonVariant.DANGER
-                ) { Text("Delete") }
+                ) { Text(strings.delete) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingPurgeTxn = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingPurgeTxn = null }) { Text(strings.cancel) }
             }
         )
     }
@@ -299,7 +301,7 @@ fun RecycleBinScreen(
     pendingPurgeCashbook?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingPurgeCashbook = null },
-            title = { Text("Delete permanently?") },
+            title = { Text("${strings.deleteForever}?") },
             text = { Text("Remove ${MoneyUtils.formatRupees(target.amountPaise)} (${target.category}) forever?") },
             confirmButton = {
                 GlassButton(
@@ -308,10 +310,10 @@ fun RecycleBinScreen(
                         pendingPurgeCashbook = null
                     },
                     variant = GlassButtonVariant.DANGER
-                ) { Text("Delete") }
+                ) { Text(strings.delete) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingPurgeCashbook = null }) { Text("Cancel") }
+                TextButton(onClick = { pendingPurgeCashbook = null }) { Text(strings.cancel) }
             }
         )
     }

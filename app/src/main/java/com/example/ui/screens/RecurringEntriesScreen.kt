@@ -61,6 +61,7 @@ import com.example.ui.components.glass.GlassCard
 import com.example.ui.components.glass.GlassFAB
 import com.example.ui.components.glass.GlassSurfaceTier
 import com.example.ui.components.glass.GlassToolbar
+import com.example.ui.i18n.LocalKhataStrings
 import com.example.ui.theme.KhataTokens
 import com.example.ui.theme.LocalKhataColors
 import com.example.util.DateUtils
@@ -80,6 +81,7 @@ fun RecurringEntriesScreen(
 ) {
     BackHandler(onBack = onBack)
     val khataColors = LocalKhataColors.current
+    val strings = LocalKhataStrings.current
     val partyMap = remember(parties) { parties.associateBy { it.party.id } }
     var showEditor by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<RecurringEntryEntity?>(null) }
@@ -94,7 +96,7 @@ fun RecurringEntriesScreen(
         contentColor = MaterialTheme.colorScheme.onBackground,
         topBar = {
             GlassToolbar(
-                title = "Recurring Entries",
+                title = strings.recurringEntries,
                 subtitle = if (dueNowCount > 0) "$dueNowCount due now" else "Rent, salary & repeating items",
                 onBack = onBack,
                 backTestTag = "recurring_back"
@@ -107,8 +109,8 @@ fun RecurringEntriesScreen(
                     showEditor = true
                 },
                 icon = Icons.Filled.Add,
-                contentDescription = "Add recurring entry",
-                text = "Add Recurring",
+                contentDescription = strings.addTemplate,
+                text = strings.addTemplate,
                 modifier = Modifier
                     .padding(bottom = 12.dp)
                     .testTag("add_recurring_fab")
@@ -197,8 +199,8 @@ fun RecurringEntriesScreen(
                                         onClick = { onLogNow(item.id) },
                                         variant = if (isDue) GlassButtonVariant.PRIMARY else GlassButtonVariant.TINTED,
                                         modifier = Modifier.weight(1f)
-                                    ) { Text("Log Now") }
-                                    TextButton(onClick = { onSkip(item.id) }) { Text("Skip") }
+                                    ) { Text(strings.logNow) }
+                                    TextButton(onClick = { onSkip(item.id) }) { Text(strings.skip) }
                                     IconButton(onClick = { onDelete(item.id) }) {
                                         Icon(
                                             Icons.Outlined.DeleteOutline,
@@ -238,6 +240,7 @@ private fun RecurringEntryEditorDialog(
     onDismiss: () -> Unit,
     onSave: (RecurringEntryEntity) -> Unit
 ) {
+    val strings = LocalKhataStrings.current
     var title by remember { mutableStateOf(initial?.title.orEmpty()) }
     var amountText by remember { mutableStateOf(initial?.let { MoneyUtils.paiseToPlainRupees(it.amountPaise) }.orEmpty()) }
     var entryKind by remember { mutableStateOf(initial?.entryKind ?: RecurringEntryKind.CASHBOOK.name) }
@@ -291,12 +294,12 @@ private fun RecurringEntryEditorDialog(
                     FilterChip(
                         selected = !isIncoming,
                         onClick = { isIncoming = false },
-                        label = { Text(if (entryKind == RecurringEntryKind.CASHBOOK.name) "Cash Out" else "You Gave") }
+                        label = { Text(if (entryKind == RecurringEntryKind.CASHBOOK.name) "Cash Out" else strings.youGave) }
                     )
                     FilterChip(
                         selected = isIncoming,
                         onClick = { isIncoming = true },
-                        label = { Text(if (entryKind == RecurringEntryKind.CASHBOOK.name) "Cash In" else "You Got") }
+                        label = { Text(if (entryKind == RecurringEntryKind.CASHBOOK.name) "Cash In" else strings.youGot) }
                     )
                 }
                 if (entryKind == RecurringEntryKind.LEDGER.name) {
@@ -392,10 +395,10 @@ private fun RecurringEntryEditorDialog(
                         isActive = initial?.isActive ?: true
                     )
                 )
-            }) { Text("Save") }
+            }) { Text(strings.save) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text(strings.cancel) }
         }
     )
 }

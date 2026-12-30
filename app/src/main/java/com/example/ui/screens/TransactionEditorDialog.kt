@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import android.Manifest
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +31,7 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Calculate
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -92,6 +95,7 @@ import com.example.util.CommunicationUtils
 import com.example.util.DateUtils
 import com.example.util.DirectSmsResult
 import com.example.util.MoneyUtils
+import com.example.util.VoiceEntryHelper
 import java.io.File
 import java.math.BigDecimal
 
@@ -186,6 +190,26 @@ fun TransactionEditorDialog(
         if (uri != null) {
             AttachmentStorage.copyUriToInternalStorage(context, uri, "receipt")?.let {
                 attachmentPath = it
+            }
+        }
+    }
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = VoiceEntryHelper.extractBestResult(result.data)
+            if (!spoken.isNullOrBlank()) {
+                val parsed = VoiceEntryHelper.parseSpokenEntry(spoken)
+                if (!parsed.amountText.isNullOrBlank()) {
+                    amountStr = parsed.amountText
+                    errorMsg = null
+                }
+                if (parsed.noteText.isNotBlank()) {
+                    if (description.isBlank()) description = parsed.noteText
+                    else note = if (note.isBlank()) parsed.noteText else "$note • ${parsed.noteText}"
+                }
+                viewModel.emitMessage("Heard: \"$spoken\"")
             }
         }
     }
@@ -548,20 +572,41 @@ fun TransactionEditorDialog(
                             isError = errorMsg != null,
                             shape = RoundedCornerShape(KhataTokens.ControlRadius),
                             trailingIcon = {
-                                IconButton(
-                                    onClick = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        showCalculatorBar = !showCalculatorBar
-                                    },
-                                    modifier = Modifier
-                                        .minimumInteractiveComponentSize()
-                                        .testTag("txn_calculator_toggle")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Calculate,
-                                        contentDescription = "Toggle built-in ledger calculator",
-                                        tint = if (showCalculatorBar || evaluatedCalcValue != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            try {
+                                                voiceLauncher.launch(VoiceEntryHelper.createSpeechIntent("Say amount and note, e.g. 500 milk"))
+                                            } catch (_: ActivityNotFoundException) {
+                                                viewModel.emitMessage("No speech recognizer available on this device")
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("txn_voice_entry_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Mic,
+                                            contentDescription = strings.voiceEntry,
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            showCalculatorBar = !showCalculatorBar
+                                        },
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .testTag("txn_calculator_toggle")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Calculate,
+                                            contentDescription = "Toggle built-in ledger calculator",
+                                            tint = if (showCalculatorBar || evaluatedCalcValue != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
                                 }
                             },
                             keyboardOptions = KeyboardOptions(

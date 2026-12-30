@@ -94,20 +94,24 @@ class LedgerRepository(private val db: KhataProDatabase) {
     private val businessDao = db.businessDao()
     private val recurringDao = db.recurringEntryDao()
 
-    fun observeActiveParties(): Flow<List<PartyWithSummary>> =
-        partyDao.observePartiesWithSummary(archived = false)
+    fun observeActiveParties(businessId: Long = 1L): Flow<List<PartyWithSummary>> =
+        partyDao.observePartiesWithSummary(archived = false, businessId = businessId)
 
-    fun observeArchivedParties(): Flow<List<PartyWithSummary>> =
-        partyDao.observePartiesWithSummary(archived = true)
+    fun observeArchivedParties(businessId: Long = 1L): Flow<List<PartyWithSummary>> =
+        partyDao.observePartiesWithSummary(archived = true, businessId = businessId)
 
     fun observePartyWithSummary(partyId: Long): Flow<PartyWithSummary?> =
         partyDao.observePartyWithSummary(partyId)
 
-    fun observeAllTransactions(): Flow<List<TransactionWithParty>> =
-        transactionDao.observeAllActiveTransactions()
+    fun observeAllTransactions(businessId: Long = 1L): Flow<List<TransactionWithParty>> =
+        transactionDao.observeAllActiveTransactions(businessId = businessId)
 
-    fun observeTransactionsInRange(fromMillis: Long, toMillis: Long): Flow<List<TransactionWithParty>> =
-        transactionDao.observeTransactionsInRange(fromMillis, toMillis)
+    fun observeTransactionsInRange(
+        fromMillis: Long,
+        toMillis: Long,
+        businessId: Long = 1L
+    ): Flow<List<TransactionWithParty>> =
+        transactionDao.observeTransactionsInRange(fromMillis, toMillis, businessId = businessId)
 
     fun observeRecentAuditLogs(limit: Int = 200): Flow<List<AuditLogEntity>> =
         auditLogDao.observeRecentLogs(limit)
@@ -121,13 +125,18 @@ class LedgerRepository(private val db: KhataProDatabase) {
     fun observePartyCommunicationLogs(partyId: Long): Flow<List<CommunicationLogEntity>> =
         commLogDao.observeForParty(partyId)
 
-    fun observeAllInvoices(): Flow<List<InvoiceEntity>> = invoiceDao.observeAllInvoices()
-    fun observeAllProducts(): Flow<List<ProductEntity>> = inventoryDao.observeAllProducts()
-    fun observeLowStockProducts(): Flow<List<ProductEntity>> = inventoryDao.observeLowStockProducts()
-    fun observeRecentStockMovements(): Flow<List<StockMovementEntity>> = inventoryDao.observeRecentMovements()
+    fun observeAllInvoices(businessId: Long = 1L): Flow<List<InvoiceEntity>> =
+        invoiceDao.observeAllInvoices(businessId = businessId)
+    fun observeAllProducts(businessId: Long = 1L): Flow<List<ProductEntity>> =
+        inventoryDao.observeAllProducts(businessId = businessId)
+    fun observeLowStockProducts(businessId: Long = 1L): Flow<List<ProductEntity>> =
+        inventoryDao.observeLowStockProducts(businessId = businessId)
+    fun observeRecentStockMovements(businessId: Long = 1L): Flow<List<StockMovementEntity>> =
+        inventoryDao.observeRecentMovements(businessId = businessId)
     fun observeProductMovements(productId: Long): Flow<List<StockMovementEntity>> =
         inventoryDao.observeMovementsForProduct(productId)
-    fun observeCashbookEntries(): Flow<List<CashbookEntryEntity>> = cashbookDao.observeActiveEntries()
+    fun observeCashbookEntries(businessId: Long = 1L): Flow<List<CashbookEntryEntity>> =
+        cashbookDao.observeActiveEntries(businessId = businessId)
 
     fun observePartyLedgerWithRunningBalances(partyId: Long): Flow<List<LedgerEntryWithRunningBalance>> {
         return combine(
@@ -153,10 +162,10 @@ class LedgerRepository(private val db: KhataProDatabase) {
         }
     }
 
-    fun observeDashboardSummary(): Flow<DashboardSummary> {
+    fun observeDashboardSummary(businessId: Long = 1L): Flow<DashboardSummary> {
         return combine(
-            partyDao.observePartiesWithSummary(archived = false),
-            transactionDao.observeAllActiveTransactions()
+            partyDao.observePartiesWithSummary(archived = false, businessId = businessId),
+            transactionDao.observeAllActiveTransactions(businessId = businessId)
         ) { parties, transactions ->
             val now = System.currentTimeMillis()
             val startOfToday = DateUtils.startOfTodayMillis(now)
@@ -611,9 +620,23 @@ class LedgerRepository(private val db: KhataProDatabase) {
 
     suspend fun recordCommunication(log: CommunicationLogEntity): Long = commLogDao.insertLog(log)
 
-    suspend fun generateNextInvoiceNumber(): String {
-        val year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
-        val prefix = "INV-$year-"
+    suspend fun generateNextInvoiceNumber(
+        prefixBase: String = "INV",
+        resetByFinancialYear: Boolean = false,
+        isCreditNote: Boolean = false
+    ): String {
+        val cal = Calendar.getInstance()
+        val year = cal.get(Calendar.YEAR)
+        val month = cal.get(Calendar.MONTH) // 0 = Jan, 3 = Apr
+        val periodTag = if (resetByFinancialYear) {
+            val fyStart = if (month >= Calendar.APRIL) year else year - 1
+            val fyEndShort = (fyStart + 1) % 100
+            "$fyStart-${fyEndShort.toString().padStart(2, '0')}"
+        } else {
+            year.toString()
+        }
+        val cleanBase = if (isCreditNote) "CN" else prefixBase.trim().uppercase().ifBlank { "INV" }
+        val prefix = "$cleanBase-$periodTag-"
         val existingNumbers = invoiceDao.getInvoiceNumbersMatching("$prefix%")
         val maxSeq = existingNumbers.mapNotNull { num ->
             num.removePrefix(prefix).toIntOrNull()
@@ -809,6 +832,141 @@ class LedgerRepository(private val db: KhataProDatabase) {
         )
     }
 
+    suspend fun recordInvoicePayment(
+        invoiceId: Long,
+        amountPaise: Long,
+        paymentMethod: PaymentMethod = PaymentMethod.CASH,
+        note: String = ""
+    ): InvoiceEntity = db.withTransaction {
+        val existing = invoiceDao.getInvoiceById(invoiceId)
+            ?: throw IllegalArgumentException("Invoice not found.")
+        require(!existing.isCreditNote) { "Payments cannot be recorded against a credit note." }
+        val due = (existing.grandTotalPaise - existing.paidAmountPaise).coerceAtLeast(0L)
+        require(due > 0L) { "Invoice is already paid in full." }
+        require(amountPaise in 1L..due) { "Payment must be between ₹0.01 and ${MoneyUtils.formatRupees(due)}." }
+
+        val now = System.currentTimeMillis()
+        val newPaid = existing.paidAmountPaise + amountPaise
+        val newStatus = if (newPaid >= existing.grandTotalPaise) InvoiceStatus.PAID.name else InvoiceStatus.PARTIAL.name
+        val updated = existing.copy(paidAmountPaise = newPaid, status = newStatus, updatedAt = now)
+        invoiceDao.updateInvoice(updated)
+
+        existing.partyId?.let { pid ->
+            transactionDao.insertTransaction(
+                TransactionEntity(
+                    partyId = pid,
+                    type = TransactionType.YOU_GOT.name,
+                    amountPaise = amountPaise,
+                    timestamp = now,
+                    description = "Payment for ${existing.invoiceNumber}",
+                    note = note.trim().ifBlank { "Invoice payment ($newStatus)" },
+                    paymentMethod = paymentMethod.name,
+                    referenceNumber = existing.invoiceNumber,
+                    category = "Invoice Payment",
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+        }
+
+        auditLogDao.insertLog(
+            AuditLogEntity(
+                entityType = "INVOICE",
+                entityId = invoiceId,
+                action = "UPDATE",
+                summary = "Recorded ${MoneyUtils.formatRupees(amountPaise)} payment on ${existing.invoiceNumber} [$newStatus]"
+            )
+        )
+        updated
+    }
+
+    suspend fun createCreditNoteFromInvoice(
+        sourceInvoiceId: Long,
+        reasonNote: String = ""
+    ): Long = db.withTransaction {
+        val source = invoiceDao.getInvoiceById(sourceInvoiceId)
+            ?: throw IllegalArgumentException("Source invoice not found.")
+        require(!source.isCreditNote) { "Cannot issue a credit note for another credit note." }
+        val sourceItems = invoiceDao.getItemsForInvoice(sourceInvoiceId)
+        val now = System.currentTimeMillis()
+        val cnNumber = generateNextInvoiceNumber(prefixBase = "CN", resetByFinancialYear = false, isCreditNote = true)
+
+        val creditNoteId = invoiceDao.insertInvoice(
+            source.copy(
+                id = 0L,
+                invoiceNumber = cnNumber,
+                invoiceType = InvoiceType.CREDIT_BILL.name,
+                paidAmountPaise = source.grandTotalPaise,
+                status = InvoiceStatus.PAID.name,
+                notes = reasonNote.trim().ifBlank { "Sales return against ${source.invoiceNumber}" },
+                issueDate = now,
+                dueDate = null,
+                linkedTransactionId = null,
+                isCreditNote = true,
+                referenceInvoiceNumber = source.invoiceNumber,
+                createdAt = now,
+                updatedAt = now
+            )
+        )
+
+        if (sourceItems.isNotEmpty()) {
+            invoiceDao.insertItems(sourceItems.map { it.copy(id = 0L, invoiceId = creditNoteId) })
+            for (item in sourceItems) {
+                val prodId = item.productId ?: continue
+                val product = inventoryDao.getProductById(prodId) ?: continue
+                inventoryDao.updateProduct(
+                    product.copy(
+                        availableQtyMilliUnits = product.availableQtyMilliUnits + item.quantityMilliUnits,
+                        updatedAt = now
+                    )
+                )
+                inventoryDao.insertMovement(
+                    StockMovementEntity(
+                        productId = prodId,
+                        movementType = StockMovementType.ADJUSTMENT_IN.name,
+                        deltaMilliUnits = item.quantityMilliUnits,
+                        unitPricePaise = item.unitPricePaise,
+                        note = "Return via $cnNumber (Ref: ${source.invoiceNumber})",
+                        linkedInvoiceId = creditNoteId,
+                        timestamp = now
+                    )
+                )
+            }
+        }
+
+        source.partyId?.let { pid ->
+            val txnId = transactionDao.insertTransaction(
+                TransactionEntity(
+                    partyId = pid,
+                    type = TransactionType.YOU_GOT.name,
+                    amountPaise = source.grandTotalPaise,
+                    timestamp = now,
+                    description = "Credit Note $cnNumber",
+                    note = reasonNote.trim().ifBlank { "Sales return against ${source.invoiceNumber}" },
+                    paymentMethod = PaymentMethod.OTHER.name,
+                    referenceNumber = cnNumber,
+                    category = "Credit Note",
+                    linkedInvoiceId = creditNoteId,
+                    createdAt = now,
+                    updatedAt = now
+                )
+            )
+            invoiceDao.updateInvoice(
+                invoiceDao.getInvoiceById(creditNoteId)!!.copy(linkedTransactionId = txnId)
+            )
+        }
+
+        auditLogDao.insertLog(
+            AuditLogEntity(
+                entityType = "INVOICE",
+                entityId = creditNoteId,
+                action = "CREATE",
+                summary = "Issued Credit Note $cnNumber against ${source.invoiceNumber} (${MoneyUtils.formatRupees(source.grandTotalPaise)})"
+            )
+        )
+        creditNoteId
+    }
+
     suspend fun saveProduct(product: ProductEntity): Long = db.withTransaction {
         val trimmedName = product.name.trim()
         require(trimmedName.isNotBlank()) { "Product name cannot be empty." }
@@ -954,11 +1112,11 @@ class LedgerRepository(private val db: KhataProDatabase) {
     // RECYCLE BIN (SOFT-DELETED ENTRIES)
     // -------------------------------------------------------------------------
 
-    fun observeDeletedTransactions(): Flow<List<TransactionWithParty>> =
-        transactionDao.observeDeletedTransactions()
+    fun observeDeletedTransactions(businessId: Long = 1L): Flow<List<TransactionWithParty>> =
+        transactionDao.observeDeletedTransactions(businessId = businessId)
 
-    fun observeDeletedCashbookEntries(): Flow<List<CashbookEntryEntity>> =
-        cashbookDao.observeDeletedEntries()
+    fun observeDeletedCashbookEntries(businessId: Long = 1L): Flow<List<CashbookEntryEntity>> =
+        cashbookDao.observeDeletedEntries(businessId = businessId)
 
     suspend fun permanentlyDeleteTransaction(transactionId: Long) = db.withTransaction {
         val existing = transactionDao.getById(transactionId) ?: return@withTransaction
@@ -1045,11 +1203,20 @@ class LedgerRepository(private val db: KhataProDatabase) {
         partyDao.updateCreditLimit(partyId, safeLimit)
     }
 
+    suspend fun updatePartyReminderSnooze(partyId: Long, snoozedUntilMillis: Long?) = db.withTransaction {
+        partyDao.updateReminderSnooze(partyId, snoozedUntilMillis)
+    }
+
+    suspend fun updatePartyPromisedPayDate(partyId: Long, promisedDateMillis: Long?) = db.withTransaction {
+        partyDao.updatePromisedPayDate(partyId, promisedDateMillis)
+    }
+
     // -------------------------------------------------------------------------
     // RECURRING ENTRIES
     // -------------------------------------------------------------------------
 
-    fun observeRecurringEntries(): Flow<List<RecurringEntryEntity>> = recurringDao.observeAll()
+    fun observeRecurringEntries(businessId: Long = 1L): Flow<List<RecurringEntryEntity>> =
+        recurringDao.observeAll(businessId = businessId)
 
     suspend fun saveRecurringEntry(entry: RecurringEntryEntity): Long = db.withTransaction {
         val title = entry.title.trim()

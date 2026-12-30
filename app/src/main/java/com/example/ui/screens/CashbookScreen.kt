@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -32,6 +36,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -94,6 +99,8 @@ import com.example.ui.viewmodel.KhataProViewModel
 import com.example.util.CommunicationUtils
 import com.example.util.DateUtils
 import com.example.util.MoneyUtils
+import com.example.util.VoiceEntryHelper
+import com.example.ui.i18n.LocalKhataStrings
 import kotlinx.coroutines.launch
 
 private enum class CashbookPeriod(val label: String) {
@@ -649,6 +656,8 @@ private fun CashbookEntryEditorDialog(
     onSave: (CashbookEntryEntity, onResult: (String?) -> Unit) -> Unit
 ) {
     val khataColors = LocalKhataColors.current
+    val strings = LocalKhataStrings.current
+    val context = LocalContext.current
     var type by remember { mutableStateOf(initialType) }
     var amountStr by remember {
         mutableStateOf(existingEntry?.let { MoneyUtils.paiseToPlainRupees(it.amountPaise) } ?: "")
@@ -668,6 +677,24 @@ private fun CashbookEntryEditorDialog(
     var timestamp by remember { mutableLongStateOf(existingEntry?.timestamp ?: System.currentTimeMillis()) }
     var errorText by remember { mutableStateOf<String?>(null) }
     var isSaving by remember { mutableStateOf(false) }
+
+    val voiceLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val spoken = VoiceEntryHelper.extractBestResult(result.data)
+            if (!spoken.isNullOrBlank()) {
+                val parsed = VoiceEntryHelper.parseSpokenEntry(spoken)
+                if (!parsed.amountText.isNullOrBlank()) {
+                    amountStr = parsed.amountText
+                    errorText = null
+                }
+                if (parsed.noteText.isNotBlank()) {
+                    description = if (description.isBlank()) parsed.noteText else "$description • ${parsed.noteText}"
+                }
+            }
+        }
+    }
 
     val isCashIn = type == CashbookType.CASH_IN
     val haptic = LocalHapticFeedback.current
@@ -717,6 +744,27 @@ private fun CashbookEntryEditorDialog(
                     },
                     label = { Text("Amount (₹) *") },
                     prefix = { Text("₹ ") },
+                    trailingIcon = {
+                        IconButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                try {
+                                    voiceLauncher.launch(VoiceEntryHelper.createSpeechIntent("Say amount and note, e.g. 250 tea"))
+                                } catch (_: ActivityNotFoundException) {
+                                    errorText = "No speech recognizer available on this device"
+                                }
+                            },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("cashbook_voice_entry_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Mic,
+                                contentDescription = strings.voiceEntry,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     isError = errorText != null,

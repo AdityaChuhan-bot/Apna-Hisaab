@@ -55,12 +55,12 @@ interface PartyDao {
             MAX(CASE WHEN t.isDeleted = 0 THEN t.timestamp ELSE NULL END) AS lastTransactionTimestamp
         FROM parties p
         LEFT JOIN transactions t ON p.id = t.partyId
-        WHERE p.isArchived = :archived
+        WHERE p.isArchived = :archived AND p.businessId = :businessId
         GROUP BY p.id
         ORDER BY COALESCE(MAX(CASE WHEN t.isDeleted = 0 THEN t.timestamp ELSE NULL END), p.updatedAt) DESC
         """
     )
-    fun observePartiesWithSummary(archived: Boolean = false): Flow<List<PartyWithSummary>>
+    fun observePartiesWithSummary(archived: Boolean = false, businessId: Long = 1L): Flow<List<PartyWithSummary>>
 
     @Query(
         """
@@ -116,6 +116,12 @@ interface PartyDao {
     @Query("UPDATE parties SET creditLimitPaise = :creditLimitPaise, updatedAt = :updatedAt WHERE id = :partyId")
     suspend fun updateCreditLimit(partyId: Long, creditLimitPaise: Long, updatedAt: Long = System.currentTimeMillis())
 
+    @Query("UPDATE parties SET reminderSnoozedUntilMillis = :snoozedUntil, updatedAt = :updatedAt WHERE id = :partyId")
+    suspend fun updateReminderSnooze(partyId: Long, snoozedUntil: Long?, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("UPDATE parties SET promisedPayDateMillis = :promisedDate, nextDueDate = COALESCE(:promisedDate, nextDueDate), updatedAt = :updatedAt WHERE id = :partyId")
+    suspend fun updatePromisedPayDate(partyId: Long, promisedDate: Long?, updatedAt: Long = System.currentTimeMillis())
+
     @Delete
     suspend fun deleteParty(party: PartyEntity)
 
@@ -131,11 +137,11 @@ interface TransactionDao {
         SELECT t.*, p.name AS partyName, p.phone AS partyPhone, p.type AS partyType
         FROM transactions t
         INNER JOIN parties p ON t.partyId = p.id
-        WHERE t.isDeleted = 0 AND p.isArchived = 0
+        WHERE t.isDeleted = 0 AND p.isArchived = 0 AND p.businessId = :businessId
         ORDER BY t.timestamp DESC, t.id DESC
         """
     )
-    fun observeAllActiveTransactions(): Flow<List<TransactionWithParty>>
+    fun observeAllActiveTransactions(businessId: Long = 1L): Flow<List<TransactionWithParty>>
 
     @Query(
         """
@@ -160,11 +166,11 @@ interface TransactionDao {
         SELECT t.*, p.name AS partyName, p.phone AS partyPhone, p.type AS partyType
         FROM transactions t
         INNER JOIN parties p ON t.partyId = p.id
-        WHERE t.isDeleted = 0 AND p.isArchived = 0 AND t.timestamp BETWEEN :fromMillis AND :toMillis
+        WHERE t.isDeleted = 0 AND p.isArchived = 0 AND p.businessId = :businessId AND t.timestamp BETWEEN :fromMillis AND :toMillis
         ORDER BY t.timestamp DESC, t.id DESC
         """
     )
-    fun observeTransactionsInRange(fromMillis: Long, toMillis: Long): Flow<List<TransactionWithParty>>
+    fun observeTransactionsInRange(fromMillis: Long, toMillis: Long, businessId: Long = 1L): Flow<List<TransactionWithParty>>
 
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TransactionEntity?
@@ -211,11 +217,11 @@ interface TransactionDao {
         SELECT t.*, p.name AS partyName, p.phone AS partyPhone, p.type AS partyType
         FROM transactions t
         INNER JOIN parties p ON t.partyId = p.id
-        WHERE t.isDeleted = 1
+        WHERE t.isDeleted = 1 AND p.businessId = :businessId
         ORDER BY COALESCE(t.deletedAt, t.updatedAt) DESC
         """
     )
-    fun observeDeletedTransactions(): Flow<List<TransactionWithParty>>
+    fun observeDeletedTransactions(businessId: Long = 1L): Flow<List<TransactionWithParty>>
 
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun permanentlyDeleteById(id: Long)
@@ -265,8 +271,8 @@ interface CommunicationLogDao {
 
 @Dao
 interface InvoiceDao {
-    @Query("SELECT * FROM invoices ORDER BY issueDate DESC, id DESC")
-    fun observeAllInvoices(): Flow<List<InvoiceEntity>>
+    @Query("SELECT * FROM invoices WHERE businessId = :businessId ORDER BY issueDate DESC, id DESC")
+    fun observeAllInvoices(businessId: Long = 1L): Flow<List<InvoiceEntity>>
 
     @Query("SELECT * FROM invoices WHERE id = :id LIMIT 1")
     suspend fun getInvoiceById(id: Long): InvoiceEntity?
@@ -313,17 +319,24 @@ interface InvoiceDao {
 
 @Dao
 interface InventoryDao {
-    @Query("SELECT * FROM products ORDER BY name ASC")
-    fun observeAllProducts(): Flow<List<ProductEntity>>
+    @Query("SELECT * FROM products WHERE businessId = :businessId ORDER BY name ASC")
+    fun observeAllProducts(businessId: Long = 1L): Flow<List<ProductEntity>>
 
-    @Query("SELECT * FROM products WHERE availableQtyMilliUnits <= lowStockThresholdMilliUnits ORDER BY availableQtyMilliUnits ASC")
-    fun observeLowStockProducts(): Flow<List<ProductEntity>>
+    @Query("SELECT * FROM products WHERE businessId = :businessId AND availableQtyMilliUnits <= lowStockThresholdMilliUnits ORDER BY availableQtyMilliUnits ASC")
+    fun observeLowStockProducts(businessId: Long = 1L): Flow<List<ProductEntity>>
 
     @Query("SELECT * FROM stock_movements WHERE productId = :productId ORDER BY timestamp DESC")
     fun observeMovementsForProduct(productId: Long): Flow<List<StockMovementEntity>>
 
-    @Query("SELECT * FROM stock_movements ORDER BY timestamp DESC LIMIT 100")
-    fun observeRecentMovements(): Flow<List<StockMovementEntity>>
+    @Query(
+        """
+        SELECT m.* FROM stock_movements m
+        INNER JOIN products p ON m.productId = p.id
+        WHERE p.businessId = :businessId
+        ORDER BY m.timestamp DESC LIMIT 100
+        """
+    )
+    fun observeRecentMovements(businessId: Long = 1L): Flow<List<StockMovementEntity>>
 
     @Query("SELECT * FROM products WHERE id = :id LIMIT 1")
     suspend fun getProductById(id: Long): ProductEntity?
@@ -355,8 +368,8 @@ interface InventoryDao {
 
 @Dao
 interface CashbookDao {
-    @Query("SELECT * FROM cashbook_entries WHERE isDeleted = 0 ORDER BY timestamp DESC, id DESC")
-    fun observeActiveEntries(): Flow<List<CashbookEntryEntity>>
+    @Query("SELECT * FROM cashbook_entries WHERE isDeleted = 0 AND businessId = :businessId ORDER BY timestamp DESC, id DESC")
+    fun observeActiveEntries(businessId: Long = 1L): Flow<List<CashbookEntryEntity>>
 
     @Query("SELECT * FROM cashbook_entries ORDER BY timestamp ASC, id ASC")
     suspend fun getAllEntriesOnce(): List<CashbookEntryEntity>
@@ -376,8 +389,8 @@ interface CashbookDao {
     @Query("UPDATE cashbook_entries SET isDeleted = 0, updatedAt = :updatedAt WHERE id = :id")
     suspend fun restoreEntry(id: Long, updatedAt: Long = System.currentTimeMillis())
 
-    @Query("SELECT * FROM cashbook_entries WHERE isDeleted = 1 ORDER BY updatedAt DESC")
-    fun observeDeletedEntries(): Flow<List<CashbookEntryEntity>>
+    @Query("SELECT * FROM cashbook_entries WHERE isDeleted = 1 AND businessId = :businessId ORDER BY updatedAt DESC")
+    fun observeDeletedEntries(businessId: Long = 1L): Flow<List<CashbookEntryEntity>>
 
     @Query("DELETE FROM cashbook_entries WHERE id = :id")
     suspend fun permanentlyDeleteEntry(id: Long)
@@ -415,8 +428,8 @@ interface BusinessDao {
 
 @Dao
 interface RecurringEntryDao {
-    @Query("SELECT * FROM recurring_entries ORDER BY isActive DESC, nextDueMillis ASC")
-    fun observeAll(): Flow<List<RecurringEntryEntity>>
+    @Query("SELECT * FROM recurring_entries WHERE businessId = :businessId ORDER BY isActive DESC, nextDueMillis ASC")
+    fun observeAll(businessId: Long = 1L): Flow<List<RecurringEntryEntity>>
 
     @Query("SELECT * FROM recurring_entries ORDER BY nextDueMillis ASC")
     suspend fun getAllOnce(): List<RecurringEntryEntity>

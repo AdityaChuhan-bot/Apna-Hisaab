@@ -81,32 +81,34 @@ Every feature below works **100% offline** (except optional GitHub Release updat
 - **Customers & Suppliers**: Separate tabs with instant search, sorting (**Recent**, **Highest Balance**, **A–Z**), category & address fields, opening balances, profile photos, **Archive** toggle, and direct import from phone contacts.
 - **Per-Party Credit Limits**: Set custom credit limits per party with near-limit and over-limit warning indicators on both the party list and party detail screen, so "I'll pay tomorrow" stays financially contained.
 - **WhatsApp-Style Party Ledger**: Chat-style credit/payment thread for every party, **One-Tap Settle ₹0**, due-date tracking, direct PDF statements, UPI collect links, and tap-to-edit entries with an **Undo** banner.
-- **Smart Add / Edit Entry Sheet**: Inline **math calculator** (`12*35+80` with **Apply + Save Formula**), payment methods (**Cash**, **UPI**, **Bank Transfer**, **Cheque**, **Card**, **Other**), optional category, UPI/reference number, due date, bill photo attachment (via zero-permission Photo Picker), 30-second duplicate-entry warning guard, and per-entry edit **History**.
+- **Smart Add / Edit Entry Sheet**: Inline **math calculator** (`12*35+80` with **Apply + Save Formula**), hands-free **Voice Entry** (tap the mic to speak `"500 milk"` via Android's built-in speech recognizer — zero microphone permission needed), payment methods (**Cash**, **UPI**, **Bank Transfer**, **Cheque**, **Card**, **Other**), optional category, UPI/reference number, due date, bill photo attachment (via zero-permission Photo Picker), 30-second duplicate-entry warning guard, and per-entry edit **History**.
 - **Full Transactions View & Audit Trail**: Global search across name, phone, amount, note, and UPI reference; date & type filters (**Today**, **7 Days**, **This Month**, **You Gave**, **You Got**) with live totals; immutable local **Audit Trail** logging every create, edit, delete, restore, and import.
 - **Recycle Bin**: Soft-deleted ledger and cashbook entries are safely held in the Recycle Bin where you can **Restore**, permanently delete, or **Empty Bin** anytime — because panic happens.
 - **Recurring Entries**: Save **Weekly** or **Monthly** templates for both **Cashbook** and **Party Ledger** entries with **Log Now**, **Skip**, and active/pause toggles.
 
 ### Cashbook, Billing & Inventory
-- **Daily Cashbook**: Separate **Cash In** / **Cash Out** register with category tags, payment methods, notes, and instant daily net balance totals.
-- **GST & Non-GST Billing**: Create **Cash Bills** or **Credit Bills** with **Paid / Partial / Unpaid** status, discounts, optional link-to-ledger for unpaid balances, **HSN/SAC codes** per line item, **Intra-state (CGST + SGST)** vs. **Inter-state (IGST)** toggle, live tax breakdowns, and clean invoice PDFs.
+- **Daily Cashbook & Voice Entry**: Separate **Cash In** / **Cash Out** register with category tags, payment methods, notes, hands-free **Voice Entry**, and instant daily net balance totals.
+- **Day Book & Simple Profit/Loss View**: Combined timeline across **Ledger**, **Cashbook**, and **Invoices** (**Today**, **Yesterday**, **Last 7 Days**) plus a monthly **Profit & Loss** estimate (invoice revenue minus credit notes, cashbook in/out, and COGS).
+- **GST & Non-GST Billing + Credit Notes**: Create **Cash Bills** or **Credit Bills** with **Paid / Partial / Unpaid** status, **Record Payment** directly on invoices (auto-logging the ledger receipt), one-tap **Credit Notes / Sales Returns** (auto-restoring stock), discounts, optional link-to-ledger, **HSN/SAC codes**, **Intra-state (CGST + SGST)** vs. **Inter-state (IGST)** toggle, and clean invoice PDFs.
+- **Branded Invoices & Custom Numbering**: Add your shop **Logo** and **Authorized Signature** (via zero-permission Photo Picker), **Bank Details**, **Terms & Conditions**, custom **Invoice Prefix** (e.g., `SHP`), and optional **Financial Year Reset** (`SHP-2026-27-0001`).
 - **Bluetooth Thermal Receipt Printing**: Connect to paired Bluetooth **ESC/POS** thermal printers (**58mm** or **80mm** paper width setting) and print receipts directly from Billing — actual paper, no "convenience fee."
 - **Inventory & Stock Tracking**: Product catalog with **SKU**, unit, purchase & selling prices, decimal/milli-unit quantity precision, low-stock threshold alerts, and full **Stock Movements** history (**Purchase**, **Sale**, **Stock In**, **Stock Out**).
 - **Offline Barcode / SKU Scanner**: Built-in **CameraX + ZXing** scanner working completely offline inside **Inventory** and **Billing** to look up or assign SKUs and scan items directly into invoices.
 
 ### Multi-Business & Payments
-- **Multi-Business / Separate Books**: Create, edit, and switch between multiple independent books (separate shops, branches, offices, or personal ledgers), each with its own business name, owner, phone, address, GSTIN, and UPI ID.
+- **True Multi-Business Isolation**: Create, edit, and switch between multiple independent books (separate shops, branches, offices, or personal ledgers). Each book strictly isolates its own **parties, transactions, invoices, products, cashbook, and recurring entries** — no accidental cross-contamination between your shop and your chai fund.
 - **UPI QR Payments**: Display your **My Business QR**, generate **Amount-Locked QRs** (with optional customer, note, and UPI Ref/UTR), import an existing QR image (auto-detecting the UPI ID), or launch any installed UPI app directly.
 - **Digital Business Card**: Customize your shop card (name, tagline/category, owner, phone/WhatsApp, address, GSTIN, and optional **Scan & Pay UPI QR**) and share it as an image.
 
 ### Reminders, Receipts & Communication
-- **Bulk Overdue Reminders Queue**: Dedicated **Reminders** screen to select overdue parties for bulk **SMS** or **WhatsApp** actions, or use the guided **Walk Queue** dialog to gently nag overdue parties one by one.
+- **Bulk Overdue Reminders, Snooze & Promise-to-Pay**: Dedicated **Reminders** screen to select overdue parties for bulk **SMS** or **WhatsApp** actions, **Snooze** nagging for 1–30 days, record **Promise-to-Pay** dates (for the *"Pakka Friday ko dunga"* crowd), or step through the guided **Walk Queue**.
 - **Daily Due-Date Digest Notifications**: Optional daily scheduled notification summarizing overdue and due-today balances, plus a manual **Send Digest Now** trigger for days you feel extra persistent.
 - **Auto Receipts & Custom Templates**: Optional automatic **SMS** or **WhatsApp** payment confirmations when recording payments, plus customizable message templates with dynamic placeholders (`{customer}`, `{business}`, `{amount}`, `{upi_line}`). Read the [SMS Charges](#sms-charges) notice before enabling direct SMS.
 
 ### Reports, Exports, Backups & Migration
 - **Business Reports & Receivables Aging**: Date-range filtering, collection breakdown by payment method (**Cash**, **UPI**, **Bank Transfer**, etc.), net cash flow totals, and a **Receivables Aging** report (**0–30**, **31–60**, **61–90**, **90+ days**).
-- **Exports & Printing**: Export **PDF statements**, **Full Ledger CSV**, **Report CSV**, and **GST Summary CSV**, or print directly via Android's print framework.
-- **AES-256-GCM Encrypted Backups & Restore**: Create local or exported full-ledger backups (optionally encrypted with a passphrase), verify passphrases & inspect backup details before restoring, and keep full data portability — no hostage-taking required.
+- **Exports & Slab-Wise GST Summary CSV**: Export **PDF statements**, **Full Ledger CSV**, **Report CSV**, and an accountant-friendly **GST Summary CSV** with **B2B / B2C** splits, credit-note negation, and **0% / 5% / 12% / 18% / 28%** slab totals — or print directly via Android's print framework.
+- **AES-256-GCM Backups, Auto-Rotation & Stale Nudge**: Create local or exported full-ledger backups (optionally encrypted with a passphrase), auto-prune manual snapshots to the latest **10** so storage doesn't balloon, and get a polite **Backup Overdue** nudge when your last snapshot is older than **14 days**.
 - **Automatic Scheduled Local Backups**: Configure periodic background backups (**Off**, **Daily**, **Weekly**, or **Monthly** via `JobScheduler`) and optionally mirror backups to any folder you pick using Android's Storage Access Framework (SAF).
 - **Import & Migration Wizard**: Migrate old ledger **PDF statements**, **CSV files**, or **JSON backups** with preview inspection, duplicate-handling policies, and import summary reports.
 
@@ -121,7 +123,7 @@ Every feature below works **100% offline** (except optional GitHub Release updat
 - **Royal Sapphire & Slate Liquid Glass UI**: Adaptive **System / Light / Dark** themes with frosted-glass surfaces where you can actually read the text in both modes (wild concept, I know).
 - **Custom Animation Controls**: Toggle **Animations** completely **Off**, choose transition styles (**Fade**, **Slide**, **Glass Morph**), set speed (**Slow**, **Normal**, **Fast**), or enable **Reduce Motion**.
 - **Responsive Layout**: Works smoothly on phones and tablets, with scroll-aware bottom navigation.
-- **Multi-Language Support**: Switch anytime between **English**, **हिन्दी (Hindi)**, and **Hinglish**.
+- **Multi-Language Support**: Switch anytime between **English**, **हिन्दी (Hindi)**, and **Hinglish** (now covering Recycle Bin, Recurring Entries, Business Books, Day Book, Invoice Branding, Voice Entry, and Reminders too).
 
 ---
 
@@ -159,7 +161,7 @@ Because Apna Hisaab is distributed via [GitHub Releases](https://github.com/Adit
 | `CAMERA` | Optional (runtime) | Powers the offline CameraX + ZXing barcode / SKU scanner in **Inventory** and **Billing** — zero selfies uploaded |
 | `BLUETOOTH` / `BLUETOOTH_CONNECT` | Optional (runtime on Android 12+) | Connects to paired Bluetooth ESC/POS thermal printers (**58mm** / **80mm**) for printing receipts |
 | `SEND_SMS` | Optional (requested at runtime) | Used only for direct SMS sending when you choose that feature. SMS is sent through your SIM/mobile operator, not a free Apna Hisaab messaging service |
-| Photos & Files | Zero extra permissions | Uses Android's built-in Photo Picker and file/folder pickers (including external backup mirroring) — no creepy full-storage access |
+| Photos, Files & Voice | Zero extra permissions | Uses Android's built-in Photo Picker, file/folder pickers (including external backup mirroring), and system speech recognizer for **Voice Entry** — no creepy full-storage or always-on mic access |
 
 ---
 
