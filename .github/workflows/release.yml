@@ -1,0 +1,92 @@
+name: Build & Release APK
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: khatapro-auto-release
+  cancel-in-progress: false
+
+jobs:
+  build-test-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Grant execute permission
+        run: chmod +x gradlew
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Generate Android debug keystore
+        run: |
+          keytool -genkeypair -v \
+            -keystore debug.keystore \
+            -storepass android \
+            -alias androiddebugkey \
+            -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000
+
+      - name: Build installable APK
+        run: ./gradlew assembleDebug --stacktrace
+
+      - name: Locate and name APK
+        id: apk
+        shell: bash
+        run: |
+          APK_PATH=$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)
+          if [ -z "$APK_PATH" ]; then
+            echo "Debug APK was not generated."
+            exit 1
+          fi
+          cp "$APK_PATH" Apna-Hisaab-latest.apk
+          echo "path=Apna-Hisaab-latest.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Publish new release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "${{ steps.apk.outputs.path }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Apna Hisaab Latest APK" \
+            --notes "Automatically built from commit ${GITHUB_SHA}. This is a debug-signed installable APK for testing." \
+            --target "$GITHUB_SHA"
+
+          echo "NEW_RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Remove previous releases and their tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          CURRENT_TAG="build-${GITHUB_RUN_NUMBER}"
+          gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' |
+          while IFS= read -r OLD_TAG; do
+            [ -z "$OLD_TAG" ] && continue
+            if [ "$OLD_TAG" != "$CURRENT_TAG" ]; then
+              echo "Deleting previous release and tag: $OLD_TAG"
+              gh release delete "$OLD_TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+            fi
+          done
