@@ -56,12 +56,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
@@ -123,13 +125,15 @@ fun CustomersScreen(
     val bottomBarScrollConnection = LocalBottomBarScrollConnection.current
 
     val context = LocalContext.current
-    var internalSelectedType by remember(fixedPartyType) { mutableStateOf(fixedPartyType ?: PartyType.CUSTOMER) }
+    val focusManager = LocalFocusManager.current
+    var internalSelectedType by rememberSaveable(fixedPartyType) { mutableStateOf(fixedPartyType ?: PartyType.CUSTOMER) }
     val selectedType = fixedPartyType ?: internalSelectedType
-    var showArchived by remember { mutableStateOf(false) }
-    var searchQuery by remember { mutableStateOf("") }
-    var sortOrder by remember { mutableStateOf(PartySortOrder.RECENT) }
+    var showArchived by rememberSaveable { mutableStateOf(false) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var sortOrder by rememberSaveable { mutableStateOf(PartySortOrder.RECENT) }
     var showAddPartyDialog by remember { mutableStateOf(false) }
     var prefillPartyFromContact by remember { mutableStateOf<PartyEntity?>(null) }
+    var contactError by remember { mutableStateOf<String?>(null) }
 
     val quickContactLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -144,6 +148,8 @@ fun CustomersScreen(
                     type = selectedType.name
                 )
                 showAddPartyDialog = true
+            } else {
+                contactError = "Could not read the selected contact. You can add the account manually."
             }
         }
     }
@@ -185,13 +191,13 @@ fun CustomersScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (selectedType == PartyType.CUSTOMER) strings.customers else strings.suppliers,
                     style = MaterialTheme.typography.headlineSmall
                 )
                 Text(
-                    text = "${filteredList.size} ${if (showArchived) "archived" else "active"} account${if (filteredList.size == 1) "" else "s"}",
+                    text = "${filteredList.size} ${if (searchQuery.isNotBlank()) "matching" else if (showArchived) "archived" else "active"} account${if (filteredList.size == 1) "" else "s"}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -203,8 +209,11 @@ fun CustomersScreen(
                 GlassIconButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        contactError = null
                         runCatching {
                             quickContactLauncher.launch(ContactPickerUtils.buildPickPhoneContactIntent())
+                        }.onFailure {
+                            contactError = "No contacts app is available. You can add the account manually."
                         }
                     },
                     icon = Icons.Outlined.Contacts,
@@ -215,6 +224,7 @@ fun CustomersScreen(
                 GlassButton(
                     onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        contactError = null
                         prefillPartyFromContact = null
                         showAddPartyDialog = true
                     },
@@ -229,6 +239,15 @@ fun CustomersScreen(
                     )
                 }
             }
+        }
+
+        contactError?.let { message ->
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(vertical = KhataTokens.SpacingSm)
+            )
         }
 
         if (fixedPartyType == null) {
@@ -317,10 +336,32 @@ fun CustomersScreen(
                 if (isEmpty) {
                     EmptyStateView(
                         icon = if (selectedType == PartyType.SUPPLIER) Icons.Outlined.Storefront else Icons.Outlined.PeopleOutline,
-                        title = if (showArchived) "No archived accounts" else "No ${selectedType.name.lowercase()}s found",
-                        subtitle = if (showArchived) "Archived accounts appear here and can be restored anytime." else strings.noPartiesYet,
-                        actionLabel = if (!showArchived) "Add ${if (selectedType == PartyType.CUSTOMER) "Customer" else "Supplier"}" else null,
-                        onAction = if (!showArchived) ({ showAddPartyDialog = true }) else null
+                        title = when {
+                            searchQuery.isNotBlank() -> "No matching accounts"
+                            showArchived -> "No archived accounts"
+                            else -> "No ${selectedType.name.lowercase()}s found"
+                        },
+                        subtitle = when {
+                            searchQuery.isNotBlank() -> "Try another name, mobile number, or category."
+                            showArchived -> "Archived accounts appear here and can be restored anytime."
+                            else -> strings.noPartiesYet
+                        },
+                        actionLabel = when {
+                            searchQuery.isNotBlank() -> "Clear Search"
+                            showArchived -> "Show Active Accounts"
+                            else -> "Add ${if (selectedType == PartyType.CUSTOMER) "Customer" else "Supplier"}"
+                        },
+                        onAction = {
+                            when {
+                                searchQuery.isNotBlank() -> {
+                                    searchQuery = ""
+                                    focusManager.clearFocus()
+                                }
+                                showArchived -> showArchived = false
+                                else -> showAddPartyDialog = true
+                            }
+                        },
+                        modifier = Modifier.verticalScroll(rememberScrollState())
                     )
                 } else {
                     LazyColumn(
@@ -462,6 +503,9 @@ fun CustomersScreen(
                         onResult(null)
                         showAddPartyDialog = false
                         prefillPartyFromContact = null
+                        showArchived = false
+                        searchQuery = ""
+                        focusManager.clearFocus()
                     },
                     { err -> onResult(err) }
                 )
