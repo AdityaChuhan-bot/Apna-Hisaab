@@ -130,6 +130,7 @@ fun AdvancedSettingsScreen(
     var pendingRestoreRawText by remember { mutableStateOf<String?>(null) }
     var pendingRestorePassphrase by remember { mutableStateOf("") }
     var pendingRestoreVerification by remember { mutableStateOf<BackupVerificationResult?>(null) }
+    var restoringBackup by remember { mutableStateOf(false) }
 
     val exportDocLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -155,7 +156,7 @@ fun AdvancedSettingsScreen(
                 } else {
                     pendingRestoreRawText = text
                     pendingRestorePassphrase = ""
-                    pendingRestoreVerification = onVerifyBackupText(text, null)
+                    pendingRestoreVerification = withContext(Dispatchers.IO) { onVerifyBackupText(text, null) }
                 }
             }
         }
@@ -648,7 +649,7 @@ fun AdvancedSettingsScreen(
                                             if (raw != null) {
                                                 pendingRestoreRawText = raw
                                                 pendingRestorePassphrase = ""
-                                                pendingRestoreVerification = onVerifyBackupText(raw, null)
+                                                pendingRestoreVerification = withContext(Dispatchers.IO) { onVerifyBackupText(raw, null) }
                                             }
                                         }
                                     }
@@ -676,7 +677,7 @@ fun AdvancedSettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "Includes all customers, suppliers, transactions, notes, invoices, inventory, and audit logs with SHA-256 verification.",
+                        "Includes customers, suppliers, transactions, notes, invoices, inventory, and audit logs with SHA-256 verification. Photos and attachments are not included; only their file paths are saved.",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Row(
@@ -749,8 +750,11 @@ fun AdvancedSettingsScreen(
     if (restoreRaw != null && restoreCheck != null) {
         GlassDialog(
             onDismissRequest = {
-                pendingRestoreRawText = null
-                pendingRestoreVerification = null
+                if (!restoringBackup) {
+                    pendingRestoreRawText = null
+                    pendingRestoreVerification = null
+                    pendingRestorePassphrase = ""
+                }
             },
             title = { Text("Verify & Restore Backup") },
             text = {
@@ -796,7 +800,7 @@ fun AdvancedSettingsScreen(
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
-                            "Restoring replaces current local data atomically. If anything fails, your existing data stays intact.",
+                            "Restoring replaces all current books and ledger records. Export a fresh backup first. Photos and attachments are not restored from this file.",
                             style = MaterialTheme.typography.bodySmall,
                             color = khataColors.warning
                         )
@@ -807,22 +811,30 @@ fun AdvancedSettingsScreen(
                 if (restoreCheck.isValid) {
                     GlassButton(
                         variant = GlassButtonVariant.PRIMARY,
+                        enabled = !restoringBackup,
                         onClick = {
+                            if (restoringBackup) return@GlassButton
+                            restoringBackup = true
                             val pass = if (restoreCheck.isEncrypted) pendingRestorePassphrase else null
-                            onRestoreBackupPayload(restoreRaw, pass) {
-                                pendingRestoreRawText = null
-                                pendingRestoreVerification = null
+                            onRestoreBackupPayload(restoreRaw, pass) { result ->
+                                restoringBackup = false
+                                if (result.success) {
+                                    pendingRestoreRawText = null
+                                    pendingRestoreVerification = null
+                                    pendingRestorePassphrase = ""
+                                }
                             }
                         }
                     ) {
-                        Text("Confirm Restore")
+                        Text(if (restoringBackup) "Restoring…" else "Confirm Restore")
                     }
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
+                TextButton(enabled = !restoringBackup, onClick = {
                     pendingRestoreRawText = null
                     pendingRestoreVerification = null
+                    pendingRestorePassphrase = ""
                 }) {
                     Text(strings.cancel)
                 }
