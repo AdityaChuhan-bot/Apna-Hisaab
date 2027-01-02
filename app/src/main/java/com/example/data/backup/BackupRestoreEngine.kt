@@ -689,11 +689,12 @@ class BackupRestoreEngine(
     suspend fun exportLedgerToCsvFile(
         fromMillis: Long? = null,
         toMillis: Long? = null,
-        partyIdFilter: Long? = null
+        partyIdFilter: Long? = null,
+        businessId: Long = 1L
     ): File {
-        val parties = db.partyDao().getAllPartiesOnce().associateBy { it.id }
+        val parties = db.partyDao().getAllPartiesOnce().filter { it.businessId == businessId }.associateBy { it.id }
         val txns = db.transactionDao().getAllTransactionsOnce()
-            .filter { !it.isDeleted }
+            .filter { !it.isDeleted && it.partyId in parties }
             .filter { partyIdFilter == null || it.partyId == partyIdFilter }
             .filter { (fromMillis == null || it.timestamp >= fromMillis) && (toMillis == null || it.timestamp <= toMillis) }
             .sortedBy { it.timestamp }
@@ -723,10 +724,11 @@ class BackupRestoreEngine(
 
     suspend fun exportCashbookToCsvFile(
         fromMillis: Long? = null,
-        toMillis: Long? = null
+        toMillis: Long? = null,
+        businessId: Long = 1L
     ): File {
         val entries = db.cashbookDao().getAllEntriesOnce()
-            .filter { !it.isDeleted }
+            .filter { !it.isDeleted && it.businessId == businessId }
             .filter { (fromMillis == null || it.timestamp >= fromMillis) && (toMillis == null || it.timestamp <= toMillis) }
             .sortedBy { it.timestamp }
 
@@ -755,10 +757,11 @@ class BackupRestoreEngine(
 
     suspend fun exportGstSummaryToCsvFile(
         fromMillis: Long? = null,
-        toMillis: Long? = null
+        toMillis: Long? = null,
+        businessId: Long = 1L
     ): File {
         val invoices = db.invoiceDao().getAllInvoicesOnce()
-            .filter { it.isGst }
+            .filter { it.isGst && it.businessId == businessId }
             .filter { (fromMillis == null || it.issueDate >= fromMillis) && (toMillis == null || it.issueDate <= toMillis) }
             .sortedBy { it.issueDate }
         val itemsByInvoice = db.invoiceDao().getAllInvoiceItemsOnce().groupBy { it.invoiceId }

@@ -246,7 +246,7 @@ fun BusinessBooksScreen(
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
             title = { Text("Remove '${target.name}'?") },
-            text = { Text("This removes the book profile from your switcher list.") },
+            text = { Text("Only empty books can be removed. Existing ledger and other financial records will not be erased.") },
             confirmButton = {
                 GlassButton(
                     onClick = {

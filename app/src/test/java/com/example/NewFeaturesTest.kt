@@ -50,6 +50,7 @@ class NewFeaturesTest {
         db = Room.inMemoryDatabaseBuilder(context, KhataProDatabase::class.java)
             .allowMainThreadQueries()
             .build()
+        runBlocking { db.businessDao().insertBusiness(BusinessEntity(id = 1L, name = "My Business", isDefault = true)) }
         repository = LedgerRepository(db)
         backupEngine = BackupRestoreEngine(context, db)
     }

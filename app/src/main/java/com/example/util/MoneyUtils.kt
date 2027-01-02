@@ -162,7 +162,7 @@ object MoneyUtils {
                 .multiply(BigDecimal(100))
                 .setScale(0, RoundingMode.HALF_UP)
                 .intValueExact()
-                .coerceIn(0, 10_000)
+                .takeIf { it in 0..10_000 }
         } catch (_: Exception) {
             null
         }

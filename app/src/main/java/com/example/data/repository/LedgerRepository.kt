@@ -283,6 +283,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
         val phoneKey = ValidationUtils.normalizePhoneKey(trimmedPhone)
         val duplicate = allExisting.firstOrNull { ex ->
             ex.id != party.id &&
+                ex.businessId == party.businessId &&
                 ex.type == party.type &&
                 (
                     ex.name.trim().equals(trimmedName, ignoreCase = true) ||
@@ -321,6 +322,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
         } else {
             val existing = partyDao.getPartyById(normalizedParty.id)
                 ?: throw IllegalArgumentException("Account no longer exists.")
+            require(existing.businessId == normalizedParty.businessId) { "Cannot move an account to another book." }
             val updated = normalizedParty.copy(
                 createdAt = existing.createdAt,
                 updatedAt = now
@@ -538,6 +540,12 @@ class LedgerRepository(private val db: KhataProDatabase) {
             val party = partyDao.getPartyById(updated.partyId)
                 ?: return@withTransaction SaveTransactionResult.ValidationError("Selected customer/supplier not found.")
 
+            if (existing.linkedInvoiceId != null || existing.category == "Invoice Payment") {
+                return@withTransaction SaveTransactionResult.ValidationError("Edit invoice entries from Billing, not the ledger.")
+            }
+            if (party.businessId != partyDao.getPartyById(existing.partyId)?.businessId) {
+                return@withTransaction SaveTransactionResult.ValidationError("Cannot move a transaction to another book.")
+            }
             val normalizedMethod = PaymentMethod.fromString(updated.paymentMethod).name
             val diffs = mutableListOf<String>()
             if (existing.partyId != updated.partyId) {
@@ -586,6 +594,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
     suspend fun softDeleteTransaction(transactionId: Long): TransactionEntity? = db.withTransaction {
         val existing = transactionDao.getById(transactionId) ?: return@withTransaction null
         if (existing.isDeleted) return@withTransaction existing
+        require(existing.linkedInvoiceId == null && existing.category != "Invoice Payment") { "Manage invoice entries from Billing, not the ledger." }
         val party = partyDao.getPartyById(existing.partyId)
         transactionDao.softDelete(transactionId)
         auditLogDao.insertLog(
@@ -603,6 +612,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
     suspend fun undoDeleteTransaction(transactionId: Long) = db.withTransaction {
         val existing = transactionDao.getById(transactionId) ?: return@withTransaction
         if (!existing.isDeleted) return@withTransaction
+        require(existing.linkedInvoiceId == null && existing.category != "Invoice Payment") { "Invoice-linked entries cannot be restored separately." }
         val party = partyDao.getPartyById(existing.partyId)
         transactionDao.restoreSoftDeleted(transactionId)
         auditLogDao.insertLog(
@@ -664,7 +674,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
         require(items.isNotEmpty()) { "Invoice must contain at least one item." }
         for ((index, item) in items.withIndex()) {
             require(item.description.isNotBlank()) { "Line item #${index + 1} needs a description." }
-            require(item.quantityMilliUnits > 0L) { "Line item '${item.description}' quantity must be greater than 0." }
+            require(item.quantityMilliUnits in 1L..1_000_000_000_000L) { "Line item '${item.description}' quantity must be greater than 0." }
             require(item.unitPricePaise >= 0L && item.unitPricePaise <= ValidationUtils.MAX_AMOUNT_PAISE) {
                 "Line item '${item.description}' has an invalid unit price."
             }
@@ -674,28 +684,46 @@ class LedgerRepository(private val db: KhataProDatabase) {
             throw IllegalArgumentException(it)
         }
         invoice.partyId?.let { pid ->
-            require(partyDao.getPartyById(pid) != null) { "Selected customer account not found." }
+            require(partyDao.getPartyById(pid)?.businessId == invoice.businessId) { "Selected customer account not found in this book." }
         }
 
+        require(!invoice.isCreditNote) { "Credit notes cannot be edited as ordinary invoices." }
+        for (item in items) {
+            item.productId?.let { require(inventoryDao.getProductById(it)?.businessId == invoice.businessId) { "Selected product not found in this book." } }
+        }
+        val existingInvoice = if (invoice.id != 0L) invoiceDao.getInvoiceById(invoice.id)
+            ?: throw IllegalArgumentException("Invoice no longer exists.") else null
+        if (existingInvoice != null) {
+            require(existingInvoice.businessId == invoice.businessId) { "Cannot move an invoice to another book." }
+            require(!existingInvoice.isCreditNote && invoiceDao.countCreditNotes(existingInvoice.invoiceNumber, existingInvoice.businessId) == 0) {
+                "An invoice with a credit note cannot be changed."
+            }
+            require(transactionDao.countInvoicePayments(existingInvoice.id, existingInvoice.invoiceNumber, existingInvoice.partyId) == 0 &&
+                auditLogDao.countRecordedInvoicePayments(existingInvoice.id) == 0) {
+                "This invoice has recorded payments. Issue a credit note instead of rewriting payment history."
+            }
+        }
         val resolvedInvoiceNumber = invoice.invoiceNumber.trim().ifBlank { generateNextInvoiceNumber() }
         require(invoiceDao.countByInvoiceNumber(resolvedInvoiceNumber, excludeId = invoice.id) == 0) {
             "Invoice number '$resolvedInvoiceNumber' already exists."
         }
 
+        var subtotal = 0L
+        var totalTax = 0L
         val computedItems = items.map { item ->
-            val base = MoneyUtils.calculateLineBasePaise(item.quantityMilliUnits, item.unitPricePaise)
+            val base = try { MoneyUtils.calculateLineBasePaise(item.quantityMilliUnits, item.unitPricePaise) } catch (_: ArithmeticException) {
+                throw IllegalArgumentException("Invoice line total exceeds supported limit.")
+            }
+            require(base in 0L..ValidationUtils.MAX_AMOUNT_PAISE) { "Invoice line total exceeds supported limit." }
             val tax = if (invoice.isGst) MoneyUtils.calculateTaxPaise(base, item.taxRateBps) else 0L
+            require(base in 0L..ValidationUtils.MAX_AMOUNT_PAISE && tax in 0L..ValidationUtils.MAX_AMOUNT_PAISE) {
+                "Invoice line total exceeds supported limit."
+            }
+            subtotal += base
+            totalTax += tax
+            require(subtotal + totalTax <= ValidationUtils.MAX_AMOUNT_PAISE) { "Invoice total exceeds supported limit." }
             item.copy(description = item.description.trim(), lineTotalPaise = base + tax)
         }
-        val subtotal = items.sumOf { MoneyUtils.calculateLineBasePaise(it.quantityMilliUnits, it.unitPricePaise) }
-        val totalTax = if (invoice.isGst) {
-            items.sumOf {
-                MoneyUtils.calculateTaxPaise(
-                    MoneyUtils.calculateLineBasePaise(it.quantityMilliUnits, it.unitPricePaise),
-                    it.taxRateBps
-                )
-            }
-        } else 0L
         val safeDiscount = invoice.discountPaise.coerceIn(0L, subtotal + totalTax)
         val grandTotal = (subtotal + totalTax - safeDiscount).coerceAtLeast(0L)
         val paidClamped = invoice.paidAmountPaise.coerceIn(0L, grandTotal)
@@ -708,7 +736,6 @@ class LedgerRepository(private val db: KhataProDatabase) {
 
         val now = System.currentTimeMillis()
         val isNew = invoice.id == 0L
-        val existingInvoice = if (!isNew) invoiceDao.getInvoiceById(invoice.id) else null
 
         val baseToSave = invoice.copy(
             invoiceNumber = resolvedInvoiceNumber,
@@ -778,7 +805,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
                     )
                 )
             }
-        } else if (existingLinkedTxn != null && (!linkUnpaidToLedger || unpaidPaise == 0L)) {
+        } else if (existingLinkedTxn != null) {
             transactionDao.softDelete(existingLinkedTxn.id, now)
             finalLinkedTxnId = null
         }
@@ -787,24 +814,8 @@ class LedgerRepository(private val db: KhataProDatabase) {
             invoiceDao.updateInvoice(baseToSave.copy(id = invoiceId, linkedTransactionId = finalLinkedTxnId))
         }
 
-        if (isNew && deductInventoryOnNewInvoice) {
-            for (item in computedItems) {
-                val prodId = item.productId ?: continue
-                val product = inventoryDao.getProductById(prodId) ?: continue
-                val newQty = (product.availableQtyMilliUnits - item.quantityMilliUnits).coerceAtLeast(0L)
-                inventoryDao.updateProduct(product.copy(availableQtyMilliUnits = newQty, updatedAt = now))
-                inventoryDao.insertMovement(
-                    StockMovementEntity(
-                        productId = prodId,
-                        movementType = StockMovementType.SALE.name,
-                        deltaMilliUnits = -item.quantityMilliUnits,
-                        unitPricePaise = item.unitPricePaise,
-                        note = "Sold via Invoice ${baseToSave.invoiceNumber}",
-                        linkedInvoiceId = invoiceId,
-                        timestamp = now
-                    )
-                )
-            }
+        if (deductInventoryOnNewInvoice) {
+            reconcileInvoiceStock(invoiceId, baseToSave, computedItems, now)
         }
 
         auditLogDao.insertLog(
@@ -818,8 +829,50 @@ class LedgerRepository(private val db: KhataProDatabase) {
         invoiceId
     }
 
+    // Reconcile against actual posted movements, not against the old invoice quantity.
+    private suspend fun reconcileInvoiceStock(
+        invoiceId: Long,
+        invoice: InvoiceEntity,
+        items: List<InvoiceItemEntity>,
+        now: Long
+    ) {
+        val prior = inventoryDao.getMovementsForInvoice(invoiceId).groupBy { it.productId }
+        val desired = items.filter { it.productId != null }.groupBy { it.productId!! }
+        for (productId in prior.keys + desired.keys) {
+            val product = inventoryDao.getProductById(productId)
+                ?: throw IllegalArgumentException("Linked product no longer exists.")
+            require(product.businessId == invoice.businessId) { "Product is in a different book." }
+            val posted = prior[productId].orEmpty().fold(0L) { sum, movement -> Math.addExact(sum, movement.deltaMilliUnits) }
+            val target = -desired[productId].orEmpty().fold(0L) { sum, item -> Math.addExact(sum, item.quantityMilliUnits) }
+            val delta = Math.subtractExact(target, posted)
+            if (delta == 0L) continue
+            val newQty = Math.addExact(product.availableQtyMilliUnits, delta)
+            require(newQty >= 0L) { "Not enough stock for ${product.name}." }
+            inventoryDao.updateProduct(product.copy(availableQtyMilliUnits = newQty, updatedAt = now))
+            inventoryDao.insertMovement(
+                StockMovementEntity(
+                    productId = productId,
+                    movementType = if (delta < 0L) StockMovementType.SALE.name else StockMovementType.ADJUSTMENT_IN.name,
+                    deltaMilliUnits = delta,
+                    unitPricePaise = desired[productId]?.firstOrNull()?.unitPricePaise ?: product.sellingPricePaise,
+                    note = "Invoice ${invoice.invoiceNumber} stock reconciliation",
+                    linkedInvoiceId = invoiceId,
+                    timestamp = now
+                )
+            )
+        }
+    }
+
     suspend fun deleteInvoice(invoiceId: Long) = db.withTransaction {
         val inv = invoiceDao.getInvoiceById(invoiceId) ?: return@withTransaction
+        require(!inv.isCreditNote && invoiceDao.countCreditNotes(inv.invoiceNumber, inv.businessId) == 0) {
+            "Invoices with credit notes and credit notes cannot be deleted separately."
+        }
+        require(transactionDao.countInvoicePayments(inv.id, inv.invoiceNumber, inv.partyId) == 0 &&
+            auditLogDao.countRecordedInvoicePayments(inv.id) == 0) {
+            "Invoice has recorded payments. Issue a credit note instead."
+        }
+        reconcileInvoiceStock(invoiceId, inv, emptyList(), System.currentTimeMillis())
         inv.linkedTransactionId?.let { transactionDao.softDelete(it) }
         invoiceDao.deleteInvoiceById(invoiceId)
         auditLogDao.insertLog(
@@ -840,7 +893,9 @@ class LedgerRepository(private val db: KhataProDatabase) {
     ): InvoiceEntity = db.withTransaction {
         val existing = invoiceDao.getInvoiceById(invoiceId)
             ?: throw IllegalArgumentException("Invoice not found.")
-        require(!existing.isCreditNote) { "Payments cannot be recorded against a credit note." }
+        require(!existing.isCreditNote && invoiceDao.countCreditNotes(existing.invoiceNumber, existing.businessId) == 0) {
+            "Payments cannot be recorded against a credit note or returned invoice."
+        }
         val due = (existing.grandTotalPaise - existing.paidAmountPaise).coerceAtLeast(0L)
         require(due > 0L) { "Invoice is already paid in full." }
         require(amountPaise in 1L..due) { "Payment must be between ₹0.01 and ${MoneyUtils.formatRupees(due)}." }
@@ -851,7 +906,10 @@ class LedgerRepository(private val db: KhataProDatabase) {
         val updated = existing.copy(paidAmountPaise = newPaid, status = newStatus, updatedAt = now)
         invoiceDao.updateInvoice(updated)
 
-        existing.partyId?.let { pid ->
+        // A receipt reduces a receivable only when this invoice was linked to the ledger.
+        existing.linkedTransactionId?.let { transactionDao.getById(it) }
+            ?.takeIf { !it.isDeleted && it.partyId == existing.partyId }?.let { charge ->
+            val pid = charge.partyId
             transactionDao.insertTransaction(
                 TransactionEntity(
                     partyId = pid,
@@ -863,6 +921,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
                     paymentMethod = paymentMethod.name,
                     referenceNumber = existing.invoiceNumber,
                     category = "Invoice Payment",
+                    linkedInvoiceId = invoiceId,
                     createdAt = now,
                     updatedAt = now
                 )
@@ -887,6 +946,9 @@ class LedgerRepository(private val db: KhataProDatabase) {
         val source = invoiceDao.getInvoiceById(sourceInvoiceId)
             ?: throw IllegalArgumentException("Source invoice not found.")
         require(!source.isCreditNote) { "Cannot issue a credit note for another credit note." }
+        require(invoiceDao.countCreditNotes(source.invoiceNumber, source.businessId) == 0) {
+            "A full credit note already exists for this invoice."
+        }
         val sourceItems = invoiceDao.getItemsForInvoice(sourceInvoiceId)
         val now = System.currentTimeMillis()
         val cnNumber = generateNextInvoiceNumber(prefixBase = "CN", resetByFinancialYear = false, isCreditNote = true)
@@ -911,30 +973,32 @@ class LedgerRepository(private val db: KhataProDatabase) {
 
         if (sourceItems.isNotEmpty()) {
             invoiceDao.insertItems(sourceItems.map { it.copy(id = 0L, invoiceId = creditNoteId) })
-            for (item in sourceItems) {
-                val prodId = item.productId ?: continue
-                val product = inventoryDao.getProductById(prodId) ?: continue
-                inventoryDao.updateProduct(
-                    product.copy(
-                        availableQtyMilliUnits = product.availableQtyMilliUnits + item.quantityMilliUnits,
-                        updatedAt = now
-                    )
-                )
-                inventoryDao.insertMovement(
-                    StockMovementEntity(
-                        productId = prodId,
-                        movementType = StockMovementType.ADJUSTMENT_IN.name,
-                        deltaMilliUnits = item.quantityMilliUnits,
-                        unitPricePaise = item.unitPricePaise,
-                        note = "Return via $cnNumber (Ref: ${source.invoiceNumber})",
-                        linkedInvoiceId = creditNoteId,
-                        timestamp = now
-                    )
-                )
+            val sold = inventoryDao.getMovementsForInvoice(sourceInvoiceId).groupBy { it.productId }
+            for ((prodId, movements) in sold) {
+                val quantity = -movements.sumOf { it.deltaMilliUnits }
+                if (quantity <= 0L) continue
+                val product = inventoryDao.getProductById(prodId)
+                    ?: throw IllegalArgumentException("Linked product no longer exists.")
+                require(product.businessId == source.businessId) { "Product is in another book." }
+                inventoryDao.updateProduct(product.copy(
+                    availableQtyMilliUnits = Math.addExact(product.availableQtyMilliUnits, quantity),
+                    updatedAt = now
+                ))
+                inventoryDao.insertMovement(StockMovementEntity(
+                    productId = prodId,
+                    movementType = StockMovementType.ADJUSTMENT_IN.name,
+                    deltaMilliUnits = quantity,
+                    unitPricePaise = product.sellingPricePaise,
+                    note = "Return via $cnNumber (Ref: ${source.invoiceNumber})",
+                    linkedInvoiceId = creditNoteId,
+                    timestamp = now
+                ))
             }
         }
 
-        source.partyId?.let { pid ->
+        source.linkedTransactionId?.let { transactionDao.getById(it) }
+            ?.takeIf { !it.isDeleted && it.partyId == source.partyId }?.let { charge ->
+            val pid = charge.partyId
             val txnId = transactionDao.insertTransaction(
                 TransactionEntity(
                     partyId = pid,
@@ -997,7 +1061,18 @@ class LedgerRepository(private val db: KhataProDatabase) {
             id
         } else {
             val existing = inventoryDao.getProductById(clean.id)
-            inventoryDao.updateProduct(clean.copy(createdAt = existing?.createdAt ?: now, updatedAt = now))
+                ?: throw IllegalArgumentException("Product no longer exists.")
+            require(existing.businessId == clean.businessId) { "Cannot move a product to another book." }
+            val delta = Math.subtractExact(clean.availableQtyMilliUnits, existing.availableQtyMilliUnits)
+            inventoryDao.updateProduct(clean.copy(createdAt = existing.createdAt, updatedAt = now))
+            if (delta != 0L) inventoryDao.insertMovement(StockMovementEntity(
+                productId = clean.id,
+                movementType = if (delta > 0) StockMovementType.ADJUSTMENT_IN.name else StockMovementType.ADJUSTMENT_OUT.name,
+                deltaMilliUnits = delta,
+                unitPricePaise = clean.purchasePricePaise,
+                note = "Stock quantity corrected in product editor",
+                timestamp = now
+            ))
             clean.id
         }
     }
@@ -1017,7 +1092,8 @@ class LedgerRepository(private val db: KhataProDatabase) {
             StockMovementType.PURCHASE, StockMovementType.ADJUSTMENT_IN -> quantityMilliUnits
             StockMovementType.SALE, StockMovementType.ADJUSTMENT_OUT -> -quantityMilliUnits
         }
-        val newQty = (product.availableQtyMilliUnits + signedDelta).coerceAtLeast(0L)
+        val newQty = Math.addExact(product.availableQtyMilliUnits, signedDelta)
+        require(newQty >= 0L) { "Not enough stock for ${product.name}." }
         val now = System.currentTimeMillis()
         inventoryDao.updateProduct(product.copy(availableQtyMilliUnits = newQty, updatedAt = now))
         inventoryDao.insertMovement(
@@ -1066,6 +1142,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
         } else {
             val existing = cashbookDao.getById(clean.id)
                 ?: throw IllegalArgumentException("Cashbook entry no longer exists.")
+            require(existing.businessId == clean.businessId) { "Cannot move a cashbook entry to another book." }
             cashbookDao.updateEntry(clean.copy(createdAt = existing.createdAt, updatedAt = now, isDeleted = false))
             auditLogDao.insertLog(
                 AuditLogEntity(
@@ -1120,6 +1197,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
 
     suspend fun permanentlyDeleteTransaction(transactionId: Long) = db.withTransaction {
         val existing = transactionDao.getById(transactionId) ?: return@withTransaction
+        require(existing.isDeleted) { "Move the entry to the Recycle Bin first." }
         transactionDao.permanentlyDeleteById(transactionId)
         auditLogDao.insertLog(
             AuditLogEntity(
@@ -1133,6 +1211,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
 
     suspend fun permanentlyDeleteCashbookEntry(entryId: Long) = db.withTransaction {
         val existing = cashbookDao.getById(entryId) ?: return@withTransaction
+        require(existing.isDeleted) { "Move the entry to the Recycle Bin first." }
         cashbookDao.permanentlyDeleteEntry(entryId)
         auditLogDao.insertLog(
             AuditLogEntity(
@@ -1144,9 +1223,9 @@ class LedgerRepository(private val db: KhataProDatabase) {
         )
     }
 
-    suspend fun emptyTrash() = db.withTransaction {
-        transactionDao.purgeAllDeletedTransactions()
-        cashbookDao.purgeAllDeletedEntries()
+    suspend fun emptyTrash(businessId: Long = 1L) = db.withTransaction {
+        transactionDao.purgeAllDeletedTransactions(businessId)
+        cashbookDao.purgeAllDeletedEntries(businessId)
         auditLogDao.insertLog(
             AuditLogEntity(
                 entityType = "SYSTEM",
@@ -1191,6 +1270,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
     suspend fun deleteBusiness(businessId: Long) = db.withTransaction {
         val existing = businessDao.getBusinessById(businessId) ?: return@withTransaction
         require(!existing.isDefault) { "The default business book cannot be deleted." }
+        require(businessDao.countBookRecords(businessId) == 0) { "This book contains records. Export a backup and remove its records before deleting the book." }
         businessDao.deleteNonDefaultBusiness(businessId)
     }
 
@@ -1225,7 +1305,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
             "Amount must be greater than ₹0."
         }
         if (entry.entryKind == RecurringEntryKind.LEDGER.name) {
-            require(entry.partyId != null && partyDao.getPartyById(entry.partyId) != null) {
+            require(entry.partyId != null && partyDao.getPartyById(entry.partyId)?.businessId == entry.businessId) {
                 "Select a valid customer or supplier for a Ledger recurring entry."
             }
         }
@@ -1258,11 +1338,13 @@ class LedgerRepository(private val db: KhataProDatabase) {
     suspend fun logRecurringEntryNow(id: Long): Boolean = db.withTransaction {
         val item = recurringDao.getById(id) ?: return@withTransaction false
         val now = System.currentTimeMillis()
-        if (item.entryKind == RecurringEntryKind.LEDGER.name && item.partyId != null) {
+        if (item.entryKind == RecurringEntryKind.LEDGER.name) {
+            val partyId = item.partyId ?: throw IllegalArgumentException("Recurring ledger account is missing.")
+            require(partyDao.getPartyById(partyId)?.businessId == item.businessId) { "Recurring ledger account no longer exists in this book." }
             val txnType = if (item.type == TransactionType.YOU_GOT.name) TransactionType.YOU_GOT.name else TransactionType.YOU_GAVE.name
             transactionDao.insertTransaction(
                 TransactionEntity(
-                    partyId = item.partyId,
+                    partyId = partyId,
                     type = txnType,
                     amountPaise = item.amountPaise,
                     timestamp = now,

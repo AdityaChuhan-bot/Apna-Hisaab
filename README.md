@@ -5,7 +5,7 @@
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.4.21-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/compose)
 [![Min SDK](https://img.shields.io/badge/Min_SDK-24%2B-3DDC84?logo=android&logoColor=white)](https://developer.android.com/about/versions/nougat)
-[![Latest Release](https://img.shields.io/github/v/release/AdityaChuhan-bot/Len-Den?display_name=tag&label=Latest%20Release&color=1D4ED8)](https://github.com/AdityaChuhan-bot/Len-Den/releases)
+[![Latest Release](https://img.shields.io/github/v/release/AdityaChuhan-bot/Apna-Hisaab?display_name=tag&label=Latest%20Release&color=1D4ED8)](https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases)
 
 ---
 
@@ -129,9 +129,9 @@ Every feature below works **100% offline** (except optional GitHub Release updat
 
 ## App Updates (Zero Sneaky Background Downloads)
 
-Because Apna Hisaab is distributed via [GitHub Releases](https://github.com/AdityaChuhan-bot/Len-Den/releases) instead of an ad-stuffed app store, it includes a lightweight, **notification-only update checker**:
+Because Apna Hisaab is distributed via [GitHub Releases](https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases) instead of an ad-stuffed app store, it includes a lightweight, **notification-only update checker**:
 
-- **GitHub Releases Source**: Checks the official `AdityaChuhan-bot/Len-Den` latest release over HTTPS and compares its version against the build installed on your phone.
+- **GitHub Releases Source**: Checks the official `AdityaChuhan-bot/Apna-Hisaab` latest release over HTTPS and compares its version against the build installed on your phone.
 - **Notification-Only**: When a newer release is found, Apna Hisaab posts one simple notification (`Apna Hisaab update available`) and won't nag you twice for the same version. It **never** auto-downloads or silently installs anything in the background — consent is cool.
 - **Manual Download & Install**: Tap the notification (or open **More → App Updates**) to read the release notes and explicitly tap **Update**. Apna Hisaab downloads the verified GitHub APK, confirms the package belongs to Apna Hisaab, and hands it to Android's standard system installer so you approve the install yourself.
 - **Internet & Offline Guarantee**: An internet connection is only needed to check for or download updates (checks run throttled on launch and when connectivity returns). Your ledger, customers, reports, calculators, and local backups stay **100% offline** at all times.
@@ -154,7 +154,7 @@ Because Apna Hisaab is distributed via [GitHub Releases](https://github.com/Adit
 
 | Permission | When It's Used | Why |
 | :--- | :--- | :--- |
-| `INTERNET` & `ACCESS_NETWORK_STATE` | Install-time | Used strictly to check [GitHub Releases](https://github.com/AdityaChuhan-bot/Len-Den/releases) for newer versions and download the APK only when you tap **Update**. Your ledger data stays stubbornly on your phone |
+| `INTERNET` & `ACCESS_NETWORK_STATE` | Install-time | Used strictly to check [GitHub Releases](https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases) for newer versions and download the APK only when you tap **Update**. Your ledger data stays stubbornly on your phone |
 | `POST_NOTIFICATIONS` | Optional (Android 13+, runtime) | Shows update alerts and optional daily overdue/due-today digest notifications |
 | `REQUEST_INSTALL_PACKAGES` | Manual update only | Lets Apna Hisaab open Android's system PackageInstaller after you explicitly download a verified update APK |
 | `USE_BIOMETRIC` | Install-time | Fingerprint / face unlock if you turn on App Lock |
@@ -187,7 +187,7 @@ Permission is optional. Review the recipient and message before sending, and che
 1. Install **Android Studio** (with JDK 17+ and Android SDK 36 — grab a coffee, it's a big download).
 2. Clone the repo:
    ```bash
-   git clone https://github.com/AdityaChuhan-bot/Len-Den.git
+   git clone https://github.com/AdityaChuhan-bot/Apna-Hisaab.git
    cd Len-Den
    ```
 3. Build the debug APK:
@@ -207,8 +207,21 @@ Permission is optional. Review the recipient and message before sending, and che
 
 ## Building a Release APK
 
-On every push to `main` (or when manually started from GitHub Actions), [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the unit tests, builds an installable **debug-signed APK**, and publishes it to [GitHub Releases](https://github.com/AdityaChuhan-bot/Len-Den/releases). This workflow currently generates a temporary Android debug keystore during the build; it does not use the release keystore secrets listed in the app's Gradle signing configuration. The generated APK is for testing and is not a production/Play Store-signed release.
+On every push to `main` (or when manually started from GitHub Actions), [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the unit tests, builds an installable **debug-signed APK**, and publishes it to [GitHub Releases](https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases). This workflow currently generates a temporary Android debug keystore during the build; it does not use the release keystore secrets listed in the app's Gradle signing configuration. The generated APK is for testing and is not a production/Play Store-signed release.
 
 ---
 
 *Built with AI Studio & GitHub Actions — and a deeply personal grudge against in-app ads.*
+
+
+### Android build and safe updates
+
+CI runs unit tests and produces an APK artifact for every pull request and main build.
+A fresh random debug keystore is not compatible with an existing install; therefore
+CI only publishes a new release when the maintainer configures the persistent
+`APNA_HISAAB_DEBUG_KEYSTORE_BASE64` repository secret (the existing compatible
+debug key, with alias `androiddebugkey` and password `android`). Do not upload or
+commit the keystore itself. Check its signing certificate against the installed
+app before enabling release publishing. CI build tags and APK version codes use
+the same run number. Existing releases are preserved. Back up all app data before
+any reinstall, especially if the prior app was signed with a different key.
