@@ -80,6 +80,38 @@ class FinancialIntegrityRegressionTest {
         assertEquals(0L, db.inventoryDao().getMovementsForInvoice(id).sumOf { it.deltaMilliUnits })
     }
 
+    @Test fun `deleted catalog product survives historical invoice notes edit without new stock links`(): Unit = runBlocking {
+        val product = repo.saveProduct(ProductEntity(name = "Retired", availableQtyMilliUnits = 5000L))
+        val otherBook = repo.saveBusiness(BusinessEntity(name = "Other book"))
+        val foreignProduct = repo.saveProduct(ProductEntity(name = "Foreign", businessId = otherBook))
+        val invoice = InvoiceEntity(invoiceNumber = "HISTORY", partyId = null, partyName = "Buyer", isGst = true)
+        val item = InvoiceItemEntity(invoiceId = 0L, productId = product, description = "Retired", hsnSacCode = "1234",
+            quantityMilliUnits = 2000L, unitPricePaise = 1250L, taxRateBps = 1250)
+        val id = repo.saveInvoice(invoice, listOf(item), false)
+        val before = repo.getInvoiceWithItems(id)!!
+        repo.deleteProduct(product)
+        assertNull(db.inventoryDao().getProductById(product))
+        assertTrue(db.inventoryDao().getMovementsForInvoice(id).isEmpty())
+        assertTrue(runCatching {
+            repo.saveInvoice(invoice.copy(invoiceNumber = "MISSING"), listOf(item), false)
+        }.isFailure)
+        assertTrue(runCatching {
+            repo.saveInvoice(before.invoice, listOf(item.copy(productId = foreignProduct)), false)
+        }.isFailure)
+        assertTrue(runCatching {
+            repo.saveInvoice(before.invoice, listOf(item.copy(productId = Long.MAX_VALUE)), false)
+        }.isFailure)
+        repo.saveInvoice(before.invoice.copy(notes = "Historical invoice"), before.items, false)
+        val after = repo.getInvoiceWithItems(id)!!
+        assertEquals("Historical invoice", after.invoice.notes)
+        assertEquals(before.invoice.grandTotalPaise, after.invoice.grandTotalPaise)
+        assertEquals(before.invoice.taxPaise, after.invoice.taxPaise)
+        assertEquals(before.items.single().copy(id = after.items.single().id, productId = null), after.items.single())
+        assertTrue(db.inventoryDao().getMovementsForInvoice(id).isEmpty())
+        repo.recordInvoicePayment(id, 100L)
+        assertTrue(runCatching { repo.saveInvoice(after.invoice, after.items, false) }.isFailure)
+    }
+
     @Test fun `invoice payment history cannot be rewritten and unlinked receipts don't alter ledger`(): Unit = runBlocking {
         val party = repo.saveParty(PartyEntity(name = "Buyer"))
         val invoice = InvoiceEntity(invoiceNumber = "PAY", partyId = party, partyName = "Buyer")

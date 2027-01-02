@@ -439,6 +439,7 @@ class AppUpdateManager(
     }
 
     fun startMonitoringConnectivity() {
+        if (BuildConfig.QA_BUILD) return
         connectivityObserver.register { online ->
             val becameOnline = online && !wasOnline
             wasOnline = online
@@ -456,6 +457,7 @@ class AppUpdateManager(
     }
 
     fun checkForUpdatesOnLaunch() {
+        if (BuildConfig.QA_BUILD) return
         scope.launch(ioDispatcher) {
             checkForUpdates(force = false)
         }
@@ -473,6 +475,11 @@ class AppUpdateManager(
      * - Never starts an APK download.
      */
     suspend fun checkForUpdates(force: Boolean): UpdateCheckResult {
+        if (BuildConfig.QA_BUILD) {
+            val result = UpdateCheckResult.Error("Updates are disabled for the QA test app. Download a new QA build from Actions.")
+            _uiState.update { it.copy(isChecking = false, checkResult = result) }
+            return result
+        }
         val online = connectivityObserver.isInternetAvailable()
         _uiState.update { it.copy(isOnline = online) }
 
@@ -628,6 +635,11 @@ class AppUpdateManager(
      * Suspending manual download + package verification pipeline (also directly testable).
      */
     suspend fun downloadAndVerifyApk(release: GitHubReleaseInfo): ApkDownloadState {
+        if (BuildConfig.QA_BUILD) {
+            val failed = ApkDownloadState.Failed("Release updates are disabled for the QA test app.")
+            _uiState.update { it.copy(downloadState = failed) }
+            return failed
+        }
         if (!connectivityObserver.isInternetAvailable()) {
             val failed = ApkDownloadState.Failed("No internet connection. Connect to Wi-Fi or mobile data and retry.")
             _uiState.update { it.copy(isOnline = false, downloadState = failed) }

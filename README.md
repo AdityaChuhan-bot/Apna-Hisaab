@@ -207,7 +207,7 @@ Permission is optional. Review the recipient and message before sending, and che
 
 ## Building a Release APK
 
-On every push to `main` (or when manually started from GitHub Actions), [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the unit tests, builds an installable **debug-signed APK**, and publishes it to [GitHub Releases](https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases). This workflow currently generates a temporary Android debug keystore during the build; it does not use the release keystore secrets listed in the app's Gradle signing configuration. The generated APK is for testing and is not a production/Play Store-signed release.
+On every push to `main` (or when manually started from GitHub Actions), [`.github/workflows/release.yml`](.github/workflows/release.yml) runs the unit tests, builds an installable **debug-signed APK**, and uploads it to GitHub Actions. It publishes to [GitHub Releases](https://github.com/AdityaChuhan-bot/Apna-Hisaab/releases) only if a persistent compatible debug key has been configured. Otherwise the workflow generates a temporary Android debug keystore. The generated APK is for testing and is not a production/Play Store-signed release.
 
 ---
 
@@ -225,3 +225,16 @@ commit the keystore itself. Check its signing certificate against the installed
 app before enabling release publishing. CI build tags and APK version codes use
 the same run number. Existing releases are preserved. Back up all app data before
 any reinstall, especially if the prior app was signed with a different key.
+
+### Side-by-side testing without replacing your ledger
+
+Download the **apna-hisaab-qa-build-N** artifact from a successful Actions run, extract
+`Apna-Hisaab-QA.apk`, and install it alongside your existing app. Its package is
+`com.aistudio.khatapro.v9k2mx.qa`, separate from the normal app, and it is labeled
+**Apna Hisaab QA**. It has its own app-private database and settings; automatic
+release updates, direct background SMS and APK installation permissions are disabled.
+Use dummy customers and transactions. Don't import live data or send actual payment
+requests. QA builds may be signed with different temporary keys, so only reinstall the
+disposable QA package if needed. Never uninstall your live app to install a QA build.
+A ledger JSON backup contains attachment paths, not the attached photo bytes;
+preserve original bill photos separately before considering any live-app migration.

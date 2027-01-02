@@ -23,6 +23,7 @@ android {
     versionName = ciBuild?.let { "build-$it" } ?: "1.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    buildConfigField("boolean", "QA_BUILD", "false")
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -56,6 +57,14 @@ android {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
+    }
+    // Side-by-side disposable testing package: never replaces the live ledger app.
+    create("qa") {
+      initWith(getByName("debug"))
+      applicationIdSuffix = ".qa"
+      versionNameSuffix = "-qa"
+      matchingFallbacks += listOf("debug")
+      buildConfigField("boolean", "QA_BUILD", "true")
     }
   }
   compileOptions {
