@@ -175,8 +175,11 @@ interface TransactionDao {
     @Query("SELECT * FROM transactions WHERE id = :id LIMIT 1")
     suspend fun getById(id: Long): TransactionEntity?
 
-    @Query("SELECT * FROM transactions WHERE linkedInvoiceId = :invoiceId AND isDeleted = 0 LIMIT 1")
+    @Query("SELECT * FROM transactions WHERE linkedInvoiceId = :invoiceId AND isDeleted = 0 AND category != 'Invoice Payment' LIMIT 1")
     suspend fun getByLinkedInvoiceId(invoiceId: Long): TransactionEntity?
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE category = 'Invoice Payment' AND (linkedInvoiceId = :invoiceId OR (linkedInvoiceId IS NULL AND referenceNumber = :invoiceNumber AND partyId = :partyId))")
+    suspend fun countInvoicePayments(invoiceId: Long, invoiceNumber: String, partyId: Long?): Int
 
     @Query("SELECT * FROM transactions ORDER BY timestamp ASC, id ASC")
     suspend fun getAllTransactionsOnce(): List<TransactionEntity>
@@ -226,8 +229,8 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun permanentlyDeleteById(id: Long)
 
-    @Query("DELETE FROM transactions WHERE isDeleted = 1")
-    suspend fun purgeAllDeletedTransactions()
+    @Query("DELETE FROM transactions WHERE isDeleted = 1 AND partyId IN (SELECT id FROM parties WHERE businessId = :businessId)")
+    suspend fun purgeAllDeletedTransactions(businessId: Long)
 
     @Query("DELETE FROM transactions")
     suspend fun deleteAllTransactions()
@@ -240,6 +243,9 @@ interface AuditLogDao {
 
     @Query("SELECT * FROM audit_logs WHERE entityType = :entityType AND entityId = :entityId ORDER BY timestamp DESC")
     fun observeLogsForEntity(entityType: String, entityId: Long): Flow<List<AuditLogEntity>>
+
+    @Query("SELECT COUNT(*) FROM audit_logs WHERE entityType = 'INVOICE' AND entityId = :invoiceId AND action = 'UPDATE' AND summary LIKE 'Recorded % payment on %'")
+    suspend fun countRecordedInvoicePayments(invoiceId: Long): Int
 
     @Query("SELECT * FROM audit_logs ORDER BY timestamp ASC")
     suspend fun getAllLogsOnce(): List<AuditLogEntity>
@@ -295,6 +301,9 @@ interface InvoiceDao {
     @Query("SELECT COUNT(*) FROM invoices WHERE invoiceNumber = :invoiceNumber AND id != :excludeId")
     suspend fun countByInvoiceNumber(invoiceNumber: String, excludeId: Long = 0L): Int
 
+    @Query("SELECT COUNT(*) FROM invoices WHERE isCreditNote = 1 AND referenceInvoiceNumber = :invoiceNumber AND businessId = :businessId")
+    suspend fun countCreditNotes(invoiceNumber: String, businessId: Long): Int
+
     @Query("UPDATE invoices SET partyId = NULL WHERE partyId = :partyId")
     suspend fun clearPartyLink(partyId: Long)
 
@@ -343,6 +352,9 @@ interface InventoryDao {
 
     @Query("SELECT * FROM products ORDER BY id ASC")
     suspend fun getAllProductsOnce(): List<ProductEntity>
+
+    @Query("SELECT * FROM stock_movements WHERE linkedInvoiceId = :invoiceId ORDER BY id ASC")
+    suspend fun getMovementsForInvoice(invoiceId: Long): List<StockMovementEntity>
 
     @Query("SELECT * FROM stock_movements ORDER BY id ASC")
     suspend fun getAllMovementsOnce(): List<StockMovementEntity>
@@ -395,8 +407,8 @@ interface CashbookDao {
     @Query("DELETE FROM cashbook_entries WHERE id = :id")
     suspend fun permanentlyDeleteEntry(id: Long)
 
-    @Query("DELETE FROM cashbook_entries WHERE isDeleted = 1")
-    suspend fun purgeAllDeletedEntries()
+    @Query("DELETE FROM cashbook_entries WHERE isDeleted = 1 AND businessId = :businessId")
+    suspend fun purgeAllDeletedEntries(businessId: Long)
 
     @Query("DELETE FROM cashbook_entries")
     suspend fun deleteAllEntries()
@@ -418,6 +430,9 @@ interface BusinessDao {
 
     @Update
     suspend fun updateBusiness(business: BusinessEntity)
+
+    @Query("SELECT (SELECT COUNT(*) FROM parties WHERE businessId = :id) + (SELECT COUNT(*) FROM invoices WHERE businessId = :id) + (SELECT COUNT(*) FROM products WHERE businessId = :id) + (SELECT COUNT(*) FROM cashbook_entries WHERE businessId = :id) + (SELECT COUNT(*) FROM recurring_entries WHERE businessId = :id)")
+    suspend fun countBookRecords(id: Long): Int
 
     @Query("DELETE FROM businesses WHERE id = :id AND isDefault = 0")
     suspend fun deleteNonDefaultBusiness(id: Long)

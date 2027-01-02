@@ -220,6 +220,7 @@ fun BillingScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     itemsIndexed(invoices, key = { _, it -> it.id }) { index, inv ->
+                        val returned = invoices.any { it.isCreditNote && it.referenceInvoiceNumber == inv.invoiceNumber }
                         val statusColor = when (inv.status) {
                             InvoiceStatus.PAID.name -> khataColors.receivable
                             InvoiceStatus.PARTIAL.name -> khataColors.warning
@@ -235,7 +236,7 @@ fun BillingScreen(
                                 .fillMaxWidth()
                                 .animateItem(placementSpec = KhataMotion.listPlacementSpec(com.example.ui.theme.LocalAnimationPreferences.current)),
                             cornerRadius = KhataTokens.CardRadius,
-                            onClick = { editingInvoiceId = inv.id; showEditor = true }
+                            onClick = { if (!inv.isCreditNote && !returned) { editingInvoiceId = inv.id; showEditor = true } }
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -260,7 +261,7 @@ fun BillingScreen(
                                     Text(MoneyUtils.formatRupees(inv.grandTotalPaise), style = KhataNumericTypography.rowAmount)
                                     Spacer(Modifier.height(KhataTokens.SpaceXs))
                                     StatusPill(
-                                        text = if (inv.isCreditNote) "CREDIT NOTE" else inv.status,
+                                        text = if (inv.isCreditNote) "CREDIT NOTE" else if (returned) "RETURNED" else inv.status,
                                         color = if (inv.isCreditNote) MaterialTheme.colorScheme.tertiary else statusColor,
                                         containerColor = if (inv.isCreditNote) MaterialTheme.colorScheme.tertiaryContainer else statusBg
                                     )
@@ -318,7 +319,7 @@ fun BillingScreen(
                                     Spacer(Modifier.width(4.dp))
                                     Text("${settings.thermalPrinterWidthMm}mm", style = MaterialTheme.typography.labelSmall)
                                 }
-                                if (!inv.isCreditNote && inv.status != InvoiceStatus.PAID.name) {
+                                if (!inv.isCreditNote && !returned && inv.status != InvoiceStatus.PAID.name) {
                                     OutlinedButton(
                                         onClick = { invoicePendingPayment = inv },
                                         shape = RoundedCornerShape(KhataTokens.ControlRadius),
@@ -330,7 +331,7 @@ fun BillingScreen(
                                         Text(strings.recordPayment, style = MaterialTheme.typography.labelSmall)
                                     }
                                 }
-                                if (!inv.isCreditNote) {
+                                if (!inv.isCreditNote && !returned) {
                                     OutlinedButton(
                                         onClick = { invoicePendingCreditNote = inv },
                                         shape = RoundedCornerShape(KhataTokens.ControlRadius),
@@ -343,6 +344,7 @@ fun BillingScreen(
                                     }
                                 }
                                 IconButton(
+                                    enabled = !inv.isCreditNote && !returned,
                                     onClick = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                         invoicePendingDelete = inv
@@ -607,7 +609,7 @@ private fun InvoiceEditorDialog(
                             hsnSacCode = item.hsnSacCode,
                             qtyStr = MoneyUtils.formatMilliUnits(item.quantityMilliUnits),
                             priceStr = MoneyUtils.paiseToPlainRupees(item.unitPricePaise),
-                            taxPercentStr = (item.taxRateBps / 100).toString()
+                            taxPercentStr = MoneyUtils.formatBpsAsPercent(item.taxRateBps).removeSuffix("%")
                         )
                     )
                 }
@@ -617,20 +619,27 @@ private fun InvoiceEditorDialog(
         }
     }
 
-    // Live exact paise calculation preview
-    val computedSubtotal = draftItems.sumOf { d ->
-        val q = MoneyUtils.parseQuantityToMilliUnits(d.qtyStr) ?: 0L
-        val p = MoneyUtils.parseRupeesToPaise(d.priceStr) ?: 0L
-        MoneyUtils.calculateLineBasePaise(q, p)
-    }
-    val computedTax = if (isGst) {
-        draftItems.sumOf { d ->
+    // Inputs can overflow a Long while the user is still typing. Keep the editor alive and
+    // surface invalid totals instead of crashing or wrapping the preview.
+    val computedTotals = runCatching {
+        var subtotal = 0L
+        var tax = 0L
+        for (d in draftItems) {
             val q = MoneyUtils.parseQuantityToMilliUnits(d.qtyStr) ?: 0L
             val p = MoneyUtils.parseRupeesToPaise(d.priceStr) ?: 0L
-            val bps = MoneyUtils.parsePercentToBps(d.taxPercentStr) ?: 0
-            MoneyUtils.calculateTaxPaise(MoneyUtils.calculateLineBasePaise(q, p), bps)
+            val base = MoneyUtils.calculateLineBasePaise(q, p)
+            val lineTax = if (isGst) MoneyUtils.calculateTaxPaise(
+                base, MoneyUtils.parsePercentToBps(d.taxPercentStr) ?: 0
+            ) else 0L
+            require(base in 0L..ValidationUtils.MAX_AMOUNT_PAISE && lineTax in 0L..ValidationUtils.MAX_AMOUNT_PAISE)
+            subtotal += base
+            tax += lineTax
+            require(subtotal + tax <= ValidationUtils.MAX_AMOUNT_PAISE)
         }
-    } else 0L
+        subtotal to tax
+    }.getOrNull()
+    val computedSubtotal = computedTotals?.first ?: 0L
+    val computedTax = computedTotals?.second ?: 0L
     val discountPaise = MoneyUtils.parseRupeesToPaise(discountStr)?.coerceAtLeast(0L) ?: 0L
     val grandTotal = (computedSubtotal + computedTax - discountPaise).coerceAtLeast(0L)
 
@@ -962,6 +971,10 @@ private fun InvoiceEditorDialog(
                                 taxRateBps = taxBps
                             )
                         )
+                    }
+                    if (computedTotals == null) {
+                        errorMsg = "Invoice total is too large or invalid."
+                        return@Button
                     }
                     if (builtItems.isEmpty()) {
                         errorMsg = "Add at least one valid item with description, quantity, and rate."

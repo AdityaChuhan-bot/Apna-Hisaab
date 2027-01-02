@@ -16,8 +16,11 @@ android {
     applicationId = "com.aistudio.khatapro.v9k2mx"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0.0"
+    // CI releases use their monotonically increasing run number; local/AI Studio builds
+    // retain their existing default when no run number is provided.
+    val ciBuild = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.takeIf { it > 0 }
+    versionCode = ciBuild ?: 1
+    versionName = ciBuild?.let { "build-$it" } ?: "1.0.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

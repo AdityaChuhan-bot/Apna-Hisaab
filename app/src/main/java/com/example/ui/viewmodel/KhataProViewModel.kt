@@ -190,6 +190,7 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
 
     private val isSavingTransaction = AtomicBoolean(false)
     private val isSavingInvoice = AtomicBoolean(false)
+    private val isRecordingInvoicePayment = AtomicBoolean(false)
     private val settlingPartyIds = Collections.synchronizedSet(mutableSetOf<Long>())
 
     // Local backups are loaded lazily when Advanced Settings opens to keep app launch instant.
@@ -425,14 +426,19 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
         note: String = "",
         onDone: () -> Unit = {}
     ) {
+        if (!isRecordingInvoicePayment.compareAndSet(false, true)) return
         viewModelScope.launch {
-            runCatching { repository.recordInvoicePayment(invoiceId, amountPaise, paymentMethod, note) }
-                .onSuccess { updated ->
-                    refreshHomeWidget()
-                    emitMessage("Payment recorded (${updated.status})")
-                    onDone()
-                }
-                .onFailure { emitMessage(it.message ?: "Failed to record payment") }
+            try {
+                runCatching { repository.recordInvoicePayment(invoiceId, amountPaise, paymentMethod, note) }
+                    .onSuccess { updated ->
+                        refreshHomeWidget()
+                        emitMessage("Payment recorded (${updated.status})")
+                        onDone()
+                    }
+                    .onFailure { emitMessage(it.message ?: "Failed to record payment") }
+            } finally {
+                isRecordingInvoicePayment.set(false)
+            }
         }
     }
 
@@ -551,7 +557,7 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    backupEngine.exportCashbookToCsvFile(fromMillis, toMillis)
+                    backupEngine.exportCashbookToCsvFile(fromMillis, toMillis, settings.value.activeBusinessId)
                 }
             }.onSuccess(onFileReady)
                 .onFailure { emitMessage("Cashbook CSV export failed: ${it.message}") }
@@ -692,7 +698,7 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             runCatching {
                 withContext(Dispatchers.IO) {
-                    backupEngine.exportLedgerToCsvFile(fromMillis, toMillis, partyId)
+                    backupEngine.exportLedgerToCsvFile(fromMillis, toMillis, partyId, settings.value.activeBusinessId)
                 }
             }.onSuccess(onFileReady)
                 .onFailure { emitMessage("CSV export failed: ${it.message}") }
@@ -997,8 +1003,9 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun emptyRecycleBin() {
+        val bookId = settings.value.activeBusinessId
         viewModelScope.launch {
-            runCatching { repository.emptyTrash() }
+            runCatching { repository.emptyTrash(bookId) }
                 .onSuccess { emitMessage("Recycle Bin emptied") }
                 .onFailure { emitMessage(it.message ?: "Failed to empty Recycle Bin") }
         }
@@ -1163,7 +1170,7 @@ class KhataProViewModel(application: Application) : AndroidViewModel(application
     ) {
         viewModelScope.launch {
             runCatching {
-                withContext(Dispatchers.IO) { backupEngine.exportGstSummaryToCsvFile(fromMillis, toMillis) }
+                withContext(Dispatchers.IO) { backupEngine.exportGstSummaryToCsvFile(fromMillis, toMillis, settings.value.activeBusinessId) }
             }.onSuccess(onFileReady)
                 .onFailure { emitMessage("GST CSV export failed: ${it.message}") }
         }

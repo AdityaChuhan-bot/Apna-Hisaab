@@ -337,16 +337,25 @@ class AndroidApkPackageVerifier(
         if (!apkFile.exists() || !apkFile.isFile || apkFile.length() <= 0L) return false
         return runCatching {
             val pm = context.packageManager
-            val archiveInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                pm.getPackageArchiveInfo(
-                    apkFile.absolutePath,
-                    PackageManager.PackageInfoFlags.of(0L)
-                )
+            @Suppress("DEPRECATION")
+            val flags = PackageManager.GET_SIGNATURES
+            @Suppress("DEPRECATION")
+            val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+                ?: return@runCatching false
+            @Suppress("DEPRECATION")
+            val installedInfo = pm.getPackageInfo(expectedPackageName, flags)
+            @Suppress("DEPRECATION")
+            val archiveSignatures = archiveInfo.signatures?.toSet().orEmpty()
+            @Suppress("DEPRECATION")
+            val installedSignatures = installedInfo.signatures?.toSet().orEmpty()
+            val newer = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                archiveInfo.longVersionCode > installedInfo.longVersionCode
             } else {
                 @Suppress("DEPRECATION")
-                pm.getPackageArchiveInfo(apkFile.absolutePath, 0)
+                (archiveInfo.versionCode > installedInfo.versionCode)
             }
-            archiveInfo != null && archiveInfo.packageName == expectedPackageName
+            archiveInfo.packageName == expectedPackageName &&
+                archiveSignatures.isNotEmpty() && archiveSignatures == installedSignatures && newer
         }.getOrDefault(false)
     }
 }
@@ -696,7 +705,7 @@ class AppUpdateManager(
                     if (!packageMatches) {
                         runCatching { finalApkFile.delete() }
                         val failed = ApkDownloadState.Failed(
-                            "Package verification failed. The downloaded APK does not match Apna Hisaab (${context.packageName}) and was discarded."
+                            "Update verification failed: the APK must match the installed app, signing certificate, and have a higher version code. It was discarded. Do not uninstall without backing up your data."
                         )
                         _uiState.update { it.copy(downloadState = failed) }
                         failed
