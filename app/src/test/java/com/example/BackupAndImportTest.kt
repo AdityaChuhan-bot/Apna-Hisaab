@@ -138,6 +138,65 @@ class BackupAndImportTest {
     }
 
     @Test
+    fun `malformed or duplicate backup rows cannot replace current ledger`(): Unit = runBlocking {
+        val partyId = repository.saveParty(PartyEntity(name = "Preserve my shop"))
+        repository.addTransaction(TransactionEntity(
+            partyId = partyId, type = TransactionType.YOU_GAVE.name,
+            amountPaise = 12345L, timestamp = System.currentTimeMillis()
+        ))
+        val original = backupEngine.buildFullBackupJson()
+        val corruptions: List<(org.json.JSONObject) -> Unit> = listOf(
+            { data -> data.remove("transactions") },
+            { data -> data.put("products", org.json.JSONObject()) },
+            { data ->
+                val parties = data.getJSONArray("parties")
+                parties.put(parties.getJSONObject(0))
+            },
+            { data -> data.getJSONArray("parties").getJSONObject(0).put("id", 0L) },
+            { data ->
+                data.getJSONArray("cashbook_entries").put(org.json.JSONObject().apply {
+                    put("id", 17L)
+                    put("amountPaise", 0L)
+                })
+            }
+        )
+        corruptions.forEach { corrupt ->
+            val envelope = org.json.JSONObject(original)
+            val data = envelope.getJSONObject("data")
+            corrupt(data)
+            envelope.put("checksum", com.example.util.CryptoUtils.sha256Hex(data.toString()))
+            assertFalse(backupEngine.restoreFromPayload(envelope.toString()).success)
+            assertEquals(12345L, repository.observePartyWithSummary(partyId).first()!!.netBalancePaise)
+        }
+    }
+
+    @Test
+    fun `consecutive local backups keep independent verified snapshots`(): Unit = runBlocking {
+        val partyId = repository.saveParty(PartyEntity(name = "Snapshot shop"))
+        val first = backupEngine.createLocalBackupFile()
+        try {
+            repository.addTransaction(TransactionEntity(
+                partyId = partyId, type = TransactionType.YOU_GAVE.name,
+                amountPaise = 100L, timestamp = System.currentTimeMillis()
+            ))
+            val second = backupEngine.createLocalBackupFile()
+            try {
+                assertFalse(first.absolutePath == second.absolutePath)
+                val before = backupEngine.verifyBackupPayload(first.readText())
+                val after = backupEngine.verifyBackupPayload(second.readText())
+                assertTrue(before.isValid)
+                assertTrue(after.isValid)
+                assertEquals(0, before.transactionCount)
+                assertEquals(1, after.transactionCount)
+            } finally {
+                second.delete()
+            }
+        } finally {
+            first.delete()
+        }
+    }
+
+    @Test
     fun `OKCredit CSV and ZIP import preserves unmapped columns, skips duplicates, and verifies balance`() = runBlocking {
         val csvContent = """
             Customer Name,Mobile,Type,Amount,Date,Description,ExtraBillCode

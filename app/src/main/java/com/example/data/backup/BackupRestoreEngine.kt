@@ -25,6 +25,7 @@ import com.example.util.MoneyUtils
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.UUID
 
 data class LocalBackupSnapshot(
     val file: File,
@@ -294,10 +295,18 @@ class BackupRestoreEngine(
         val dir = File(context.filesDir, if (isAuto) AUTO_BACKUP_DIR else MANUAL_BACKUP_DIR).apply { mkdirs() }
         val ext = if (!passphrase.isNullOrBlank()) "apnahisaab.enc" else "apnahisaab.json"
         val prefix = if (isAuto) "auto_backup" else "apnahisaab_backup"
-        val file = File(dir, "${prefix}_${DateUtils.formatFileTimestamp()}.$ext")
-        file.writeText(createBackupPayload(passphrase), Charsets.UTF_8)
+        val file = File(dir, "${prefix}_${DateUtils.formatFileTimestamp()}_${UUID.randomUUID()}.$ext")
+        // A failed or interrupted write must never replace a complete backup.
+        val temporary = File.createTempFile(".backup_", ".tmp", dir)
+        try {
+            temporary.writeText(createBackupPayload(passphrase), Charsets.UTF_8)
+            check(temporary.renameTo(file)) { "Could not finalize backup file." }
+        } finally {
+            temporary.delete()
+        }
         val limit = if (isAuto) MAX_AUTO_BACKUPS else MAX_MANUAL_BACKUPS
-        dir.listFiles()?.sortedByDescending { it.lastModified() }?.drop(limit)?.forEach { it.delete() }
+        dir.listFiles()?.filter { it.isFile && (it.name.endsWith(".json") || it.name.endsWith(".enc")) }
+            ?.sortedByDescending { it.lastModified() }?.drop(limit)?.forEach { it.delete() }
         return file
     }
 
@@ -337,8 +346,12 @@ class BackupRestoreEngine(
             val checksumOk = expectedChecksum.isNotBlank() &&
                 expectedChecksum.equals(actualChecksum, ignoreCase = true)
 
+            val structureError = if (checksumOk && version in 1..CURRENT_SCHEMA_VERSION) {
+                validateRowIdentities(dataObj, version)
+            } else null
+
             BackupVerificationResult(
-                isValid = checksumOk && version in 1..CURRENT_SCHEMA_VERSION,
+                isValid = checksumOk && version in 1..CURRENT_SCHEMA_VERSION && structureError == null,
                 schemaVersion = version,
                 exportedAtMillis = exportedAt,
                 partyCount = dataObj.optJSONArray("parties")?.length() ?: 0,
@@ -351,12 +364,41 @@ class BackupRestoreEngine(
                     expectedChecksum.isBlank() -> "Backup is missing its SHA-256 integrity checksum and cannot be trusted."
                     !checksumOk -> "Backup integrity check failed (SHA-256 mismatch). File may be corrupted or modified."
                     version !in 1..CURRENT_SCHEMA_VERSION -> "Backup schema v$version is unsupported by this app version."
-                    else -> null
+                    else -> structureError
                 }
             )
         } catch (e: Exception) {
             BackupVerificationResult(false, 0, 0L, 0, 0, 0, 0, false, encrypted, "Corrupted backup JSON: ${e.message}")
         }
+    }
+
+    // Room uses REPLACE inserts: duplicate or zero IDs can silently overwrite
+    // records. Verify the table shape and identities before displaying Restore.
+    private fun validateRowIdentities(data: JSONObject, version: Int): String? {
+        val tables = listOf(
+            "parties", "transactions", "audit_logs", "communication_logs", "invoices",
+            "invoice_items", "products", "stock_movements", "cashbook_entries",
+            "businesses", "recurring_entries"
+        )
+        for (table in tables) {
+            val rows = data.optJSONArray(table)
+            if (rows == null) {
+                if (version == CURRENT_SCHEMA_VERSION || data.has(table)) {
+                    return "Backup table '$table' is missing or invalid."
+                }
+                continue // Older backup versions did not contain every table.
+            }
+            val ids = HashSet<Long>()
+            for (index in 0 until rows.length()) {
+                val row = rows.optJSONObject(index)
+                    ?: return "Backup table '$table' contains an invalid row."
+                val id = row.opt("id")?.toString()?.toLongOrNull()
+                if (id == null || id <= 0L || !ids.add(id)) {
+                    return "Backup table '$table' contains a missing, invalid, or duplicate record ID."
+                }
+            }
+        }
+        return null
     }
 
     suspend fun restoreFromPayload(rawText: String, passphrase: String? = null): RestoreResult {
@@ -459,7 +501,7 @@ class BackupRestoreEngine(
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
                     val prodId = o.getLong("productId")
-                    if (prodId !in validProductIds) continue
+                    require(prodId in validProductIds) { "Backup stock movement references missing product #$prodId." }
                     parsedMovements.add(
                         StockMovementEntity(
                             id = o.getLong("id"), productId = prodId,
@@ -513,7 +555,7 @@ class BackupRestoreEngine(
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
                     val invId = o.getLong("invoiceId")
-                    if (invId !in validInvoiceIds) continue
+                    require(invId in validInvoiceIds) { "Backup line item references missing invoice #$invId." }
                     parsedInvoiceItems.add(
                         InvoiceItemEntity(
                             id = o.getLong("id"), invoiceId = invId,
@@ -569,7 +611,7 @@ class BackupRestoreEngine(
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
                     val amt = o.optLong("amountPaise", 0L)
-                    if (amt <= 0L) continue
+                    require(amt > 0L) { "Backup contains a non-positive cashbook amount." }
                     parsedCashbook.add(
                         CashbookEntryEntity(
                             id = o.getLong("id"),
@@ -617,7 +659,7 @@ class BackupRestoreEngine(
                 for (i in 0 until arr.length()) {
                     val o = arr.getJSONObject(i)
                     val amt = o.optLong("amountPaise", 0L)
-                    if (amt <= 0L) continue
+                    require(amt > 0L) { "Backup contains a non-positive recurring amount." }
                     parsedRecurring.add(
                         RecurringEntryEntity(
                             id = o.getLong("id"),
