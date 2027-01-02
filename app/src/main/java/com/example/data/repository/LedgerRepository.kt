@@ -688,9 +688,6 @@ class LedgerRepository(private val db: KhataProDatabase) {
         }
 
         require(!invoice.isCreditNote) { "Credit notes cannot be edited as ordinary invoices." }
-        for (item in items) {
-            item.productId?.let { require(inventoryDao.getProductById(it)?.businessId == invoice.businessId) { "Selected product not found in this book." } }
-        }
         val existingInvoice = if (invoice.id != 0L) invoiceDao.getInvoiceById(invoice.id)
             ?: throw IllegalArgumentException("Invoice no longer exists.") else null
         if (existingInvoice != null) {
@@ -703,6 +700,24 @@ class LedgerRepository(private val db: KhataProDatabase) {
                 "This invoice has recorded payments. Issue a credit note instead of rewriting payment history."
             }
         }
+        // Deleting a catalog product leaves its historical invoice line intact, but removes
+        // its stock movements. Keep the line as a manual item when editing that invoice;
+        // never accept a new missing product or a product owned by another book.
+        val historicalProductIds = existingInvoice?.let { saved ->
+            invoiceDao.getItemsForInvoice(saved.id).mapNotNull { it.productId }.toSet()
+        }.orEmpty()
+        val validatedItems = items.map { item ->
+            val productId = item.productId
+            if (productId == null) item else {
+                val product = inventoryDao.getProductById(productId)
+                if (product == null && productId in historicalProductIds) {
+                    item.copy(productId = null)
+                } else {
+                    require(product?.businessId == invoice.businessId) { "Selected product not found in this book." }
+                    item
+                }
+            }
+        }
         val resolvedInvoiceNumber = invoice.invoiceNumber.trim().ifBlank { generateNextInvoiceNumber() }
         require(invoiceDao.countByInvoiceNumber(resolvedInvoiceNumber, excludeId = invoice.id) == 0) {
             "Invoice number '$resolvedInvoiceNumber' already exists."
@@ -710,7 +725,7 @@ class LedgerRepository(private val db: KhataProDatabase) {
 
         var subtotal = 0L
         var totalTax = 0L
-        val computedItems = items.map { item ->
+        val computedItems = validatedItems.map { item ->
             val base = try { MoneyUtils.calculateLineBasePaise(item.quantityMilliUnits, item.unitPricePaise) } catch (_: ArithmeticException) {
                 throw IllegalArgumentException("Invoice line total exceeds supported limit.")
             }

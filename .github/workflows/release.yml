@@ -97,6 +97,33 @@ jobs:
             app/build/test-results/testDebugUnitTest/
           if-no-files-found: error
 
+      - name: Build separate QA APK
+        run: ./gradlew assembleQa --stacktrace
+
+      - name: Verify production and QA package separation
+        shell: bash
+        run: |
+          QA_PATH=$(find app/build/outputs/apk/qa -maxdepth 1 -type f -name '*.apk' -print -quit)
+          test -n "$QA_PATH"
+          AAPT=$(find "${ANDROID_HOME}/build-tools" -type f -name aapt | sort -V | tail -1)
+          test -x "$AAPT"
+          "$AAPT" dump badging Apna-Hisaab-latest.apk | grep -F "package: name='com.aistudio.khatapro.v9k2mx'"
+          "$AAPT" dump badging "$QA_PATH" > qa-badging.txt
+          grep -F "package: name='com.aistudio.khatapro.v9k2mx.qa'" qa-badging.txt
+          grep -F "application-label:'Apna Hisaab QA'" qa-badging.txt
+          if grep -E "uses-permission.*android.permission.(SEND_SMS|REQUEST_INSTALL_PACKAGES)" qa-badging.txt; then
+            echo "QA package must not request direct SMS or APK installs."
+            exit 1
+          fi
+          cp "$QA_PATH" Apna-Hisaab-QA.apk
+
+      - name: Upload separate QA APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: apna-hisaab-qa-build-${{ github.run_number }}
+          path: Apna-Hisaab-QA.apk
+          if-no-files-found: error
+
       - name: Publish new release using persistent signing key
         if: github.ref == 'refs/heads/main' && steps.signing.outputs.stable == 'true'
         env:
