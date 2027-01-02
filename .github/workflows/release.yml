@@ -61,7 +61,17 @@ jobs:
           fi
 
       - name: Run unit tests
+        env:
+          JAVA_TOOL_OPTIONS: '-Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2'
         run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apna-hisaab-test-reports-${{ github.run_number }}
+          path: app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
 
       - name: Build installable APK
         run: ./gradlew assembleDebug --stacktrace

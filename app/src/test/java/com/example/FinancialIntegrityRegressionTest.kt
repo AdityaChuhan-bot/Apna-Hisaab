@@ -30,6 +30,7 @@ class FinancialIntegrityRegressionTest {
         context = ApplicationProvider.getApplicationContext()
         db = Room.inMemoryDatabaseBuilder(context, KhataProDatabase::class.java)
             .allowMainThreadQueries().build()
+        runBlocking { db.businessDao().insertBusiness(BusinessEntity(id = 1L, name = "My Business", isDefault = true)) }
         repo = LedgerRepository(db)
     }
     @After fun close() { db.close() }
